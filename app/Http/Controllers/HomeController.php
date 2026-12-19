@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\DefaultContent;
+use App\Support\SiteContent;
 use Illuminate\Contracts\View\View;
 
 class HomeController extends Controller
@@ -12,18 +12,6 @@ class HomeController extends Controller
      */
     public function __invoke(): View
     {
-        $products = DefaultContent::products();
-
-        return view('pages.home', [
-            'settings' => DefaultContent::settings(),
-            'sections' => DefaultContent::sections(),
-            'products' => $products,
-            'categories' => array_values(array_unique(array_column($products, 'category'))),
-            'posts' => array_map(
-                fn (array $post): array => [...$post, 'published_at' => now()->subDays($post['days_ago'])],
-                DefaultContent::posts(),
-            ),
-            'gallery' => DefaultContent::gallery(),
-        ]);
+        return view('pages.home', SiteContent::get());
     }
 }

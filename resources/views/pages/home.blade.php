@@ -4,7 +4,9 @@
 @section('description', $sections['hero']['body'])
 
 @push('head')
-    <link rel="preload" as="image" href="{{ asset($sections['hero']['image']) }}" fetchpriority="high">
+    @if ($sections['hero']['image'])
+        <link rel="preload" as="image" href="{{ $sections['hero']['image'] }}" @if ($sections['hero']['srcset']) imagesrcset="{{ $sections['hero']['srcset'] }}" imagesizes="(max-width: 900px) 20rem, 21rem" @endif fetchpriority="high">
+    @endif
     <script type="application/ld+json">{!! json_encode([
         '@context' => 'https://schema.org',
         '@type' => 'CafeOrCoffeeShop',
@@ -61,11 +63,13 @@
                     </div>
 
                     <figure class="hero__figure">
-                        <div class="hero__frame">
-                            <div class="hero__image" data-parallax>
-                                <x-picture :src="$sections['hero']['image']" :alt="$sections['hero']['image_alt']" width="338" height="450" eager />
+                        @if ($sections['hero']['image'])
+                            <div class="hero__frame">
+                                <div class="hero__image" data-parallax>
+                                    <x-picture :src="$sections['hero']['image']" :srcset="$sections['hero']['srcset']" sizes="(max-width: 900px) 20rem, 21rem" :alt="$sections['hero']['image_alt']" width="338" height="450" eager />
+                                </div>
                             </div>
-                        </div>
+                        @endif
                         <figcaption class="hero__caption">
                             <span>La barra</span>
                             <span aria-hidden="true">—</span>
@@ -85,9 +89,11 @@
         <section class="identity section section--ink" id="manina" aria-labelledby="identity-title">
             <div class="container">
                 <div class="split">
-                    <figure class="split__media frame" data-reveal-image>
-                        <x-picture :src="$sections['identity']['image']" :alt="$sections['identity']['image_alt']" width="400" height="484" />
-                    </figure>
+                    @if ($sections['identity']['image'])
+                        <figure class="split__media frame" data-reveal-image>
+                            <x-picture :src="$sections['identity']['image']" :srcset="$sections['identity']['srcset']" sizes="(max-width: 900px) 100vw, 40vw" :alt="$sections['identity']['image_alt']" width="400" height="484" />
+                        </figure>
+                    @endif
                     <div class="split__copy">
                         <x-section-heading number="01" :eyebrow="$sections['identity']['eyebrow']" :title="$sections['identity']['title']" id="identity-title" />
                         <div class="prose" data-reveal>
@@ -190,8 +196,8 @@
                 <ul class="gallery__grid" data-gallery>
                     @foreach ($gallery as $photo)
                         <li class="gallery__item">
-                            <a class="gallery__link" href="{{ asset($photo['image']) }}" data-gallery-item data-caption="{{ $photo['alt'] }}">
-                                <x-picture :src="$photo['image']" :alt="$photo['alt']" width="400" height="400" />
+                            <a class="gallery__link" href="{{ $photo['image'] }}" data-gallery-item data-caption="{{ $photo['alt'] }}">
+                                <x-picture :src="$photo['image']" :srcset="$photo['srcset']" sizes="(max-width: 760px) 50vw, 25vw" :alt="$photo['alt']" width="400" height="400" />
                                 <span class="gallery__overlay" aria-hidden="true">
                                     <span>{{ $photo['category'] }}</span>
                                     <x-ui-icon name="zoom" />
@@ -221,9 +227,11 @@
                     <x-section-heading number="04" :eyebrow="$sections['space']['eyebrow']" :title="$sections['space']['title']" id="space-title" />
                     <p class="prose" data-reveal>{{ $sections['space']['body'] }}</p>
                 </div>
-                <figure class="space__image space__image--main frame" data-reveal-image>
-                    <x-picture :src="$sections['space']['image']" :alt="$sections['space']['image_alt']" width="338" height="450" />
-                </figure>
+                @if ($sections['space']['image'])
+                    <figure class="space__image space__image--main frame" data-reveal-image>
+                        <x-picture :src="$sections['space']['image']" :srcset="$sections['space']['srcset']" sizes="(max-width: 1100px) 50vw, 30vw" :alt="$sections['space']['image_alt']" width="338" height="450" />
+                    </figure>
+                @endif
                 @if (! empty($sections['space']['secondary_image']))
                     <figure class="space__image space__image--secondary frame" data-reveal-image data-parallax>
                         <x-picture :src="$sections['space']['secondary_image']" :alt="$sections['space']['secondary_image_alt']" width="338" height="450" />
@@ -289,7 +297,9 @@
                             allowfullscreen
                         ></iframe>
                     @else
-                        <x-picture :src="$sections['space']['secondary_image'] ?? $sections['space']['image']" alt="Interior de MANINA" width="338" height="450" />
+                        @if ($sections['space']['secondary_image'] ?? $sections['space']['image'])
+                            <x-picture :src="$sections['space']['secondary_image'] ?? $sections['space']['image']" alt="Interior de MANINA" width="338" height="450" />
+                        @endif
                     @endif
                 </div>
             </div>

@@ -17,7 +17,7 @@
 <header class="site-header" data-site-header>
     <div class="site-header__inner">
         <a class="site-header__brand" href="#inicio" aria-label="MANINA, volver al inicio">
-            <img src="{{ asset('assets/images/manina/web/logo-ink.webp') }}" alt="" width="525" height="135">
+            <img src="{{ $settings['logo'] ?? asset('assets/images/manina/web/logo-ink.webp') }}" alt="" width="525" height="135">
         </a>
 
         <nav class="site-nav" id="site-nav" aria-label="Principal" data-site-nav>

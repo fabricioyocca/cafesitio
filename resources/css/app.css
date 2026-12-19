@@ -606,6 +606,7 @@ button { font: inherit; color: inherit; }
 .site-footer { padding: clamp(5rem, 10vw, 8rem) 0 2rem; background: var(--ink); color: var(--paper); }
 .site-footer__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; padding-bottom: clamp(4rem, 8vw, 6rem); }
 .site-footer__brand img { width: min(100%, 17rem); }
+.site-footer__logo--custom { filter: invert(1) brightness(1.05); }
 .site-footer__tagline { margin: 1.5rem 0 0; color: var(--paper-muted); font-family: var(--serif); font-style: italic; font-size: 1.35rem; }
 .site-footer__newsletter .eyebrow { color: var(--warm); }
 .site-footer__title { margin: 1rem 0 0; font-family: var(--serif); font-weight: 300; font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.02; }

@@ -3,7 +3,11 @@
 <footer class="site-footer" id="newsletter">
     <div class="container site-footer__grid">
         <div class="site-footer__brand">
-            <img src="{{ asset('assets/images/manina/web/logo-paper.webp') }}" alt="MANINA" width="525" height="135" loading="lazy" decoding="async">
+            @if ($settings['logo'] ?? null)
+                <img class="site-footer__logo--custom" src="{{ $settings['logo'] }}" alt="MANINA" width="525" height="135" loading="lazy" decoding="async">
+            @else
+                <img src="{{ asset('assets/images/manina/web/logo-paper.webp') }}" alt="MANINA" width="525" height="135" loading="lazy" decoding="async">
+            @endif
             <p class="site-footer__tagline">{{ $settings['tagline'] }}. Un lugar para quedarse.</p>
         </div>
 

@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Filament\Resources\Products\Schemas;
+
+use App\Filament\Forms\ImageUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+class ProductForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->columns(3)
+            ->components([
+                Section::make('Producto')
+                    ->columnSpan(2)
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('name')
+                            ->label('Nombre')
+                            ->required()
+                            ->maxLength(120),
+                        Select::make('product_category_id')
+                            ->label('Categoría')
+                            ->relationship('category', 'name', fn ($query) => $query->orderBy('sort_order'))
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->createOptionForm([
+                                TextInput::make('name')->label('Nombre de la categoría')->required()->maxLength(60),
+                            ]),
+                        Textarea::make('description')
+                            ->label('Descripción')
+                            ->rows(3)
+                            ->maxLength(500)
+                            ->columnSpanFull(),
+                        TextInput::make('price')
+                            ->label('Precio')
+                            ->required()
+                            ->numeric()
+                            ->minValue(0)
+                            ->step('0.01')
+                            ->prefix('$'),
+                        TextInput::make('sort_order')
+                            ->label('Orden')
+                            ->numeric()
+                            ->default(0)
+                            ->helperText('También podés reordenar arrastrando en el listado.'),
+                    ]),
+                Section::make('Imagen y visibilidad')
+                    ->columnSpan(1)
+                    ->schema([
+                        ImageUpload::make('image', 'products')->label('Imagen'),
+                        TextInput::make('image_alt')
+                            ->label('Texto alternativo')
+                            ->helperText('Describe la foto para lectores de pantalla y buscadores.')
+                            ->requiredWith('image')
+                            ->maxLength(180),
+                        Toggle::make('is_featured')->label('Destacado'),
+                        Toggle::make('is_active')->label('Activo (visible en la carta)')->default(true),
+                    ]),
+            ]);
+    }
+}
