@@ -1,0 +1,16 @@
+@props(['post'])
+
+<article class="post-card" data-reveal>
+    <div class="post-card__media">
+        @if ($post['image'])
+            <x-picture :src="$post['image']" :alt="$post['image_alt']" width="400" height="480" />
+        @endif
+    </div>
+    <div class="post-card__body">
+        <time class="post-card__date" datetime="{{ $post['published_at']->toDateString() }}">
+            {{ $post['published_at']->translatedFormat('j \\d\\e F, Y') }}
+        </time>
+        <h3 class="post-card__title">{{ $post['title'] }}</h3>
+        <p class="post-card__excerpt">{{ $post['excerpt'] }}</p>
+    </div>
+</article>
