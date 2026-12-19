@@ -1,58 +1,109 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MANINA · cocina y café
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sitio de MANINA hecho con Laravel 13: una landing editorial (carta, novedades, galería, espacio, ubicación y newsletter)
+y un panel de administración en español en `/admin`, hecho con Filament 5. El panel puede generar imágenes con IA si se configura.
 
-## About Laravel
+## Requisitos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.3 o superior, con las extensiones `gd` (con soporte WebP), `pdo_sqlite`, `mbstring` y `intl`
+- Composer 2
+- Node.js 20 o superior, y npm
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalación
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed      # crea la base SQLite y carga contenido de ejemplo con las fotos actuales
+php artisan storage:link        # publica storage/app/public en /storage
+npm run build                   # o `composer run dev` para desarrollar con recarga en vivo
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+El seeder es idempotente: correrlo de nuevo no duplica contenido.
 
-## Contributing
+## Crear el administrador
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan make:admin-user
+```
 
-## Code of Conduct
+El comando pide en la consola el email, el nombre y la contraseña (mínimo 12 caracteres, con letras y números).
+No hay credenciales escritas en el código. Si el email ya existe, el comando le da permisos de administrador a ese usuario.
+Solo los usuarios con `is_admin` pueden entrar al panel; el resto recibe un error 403.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Uso del panel (`/admin`)
 
-## Security Vulnerabilities
+| Sección | Qué permite hacer |
+|---|---|
+| **Contenido › Secciones del sitio** | Editar los textos e imágenes del Hero, Identidad, El espacio, Redes, Ubicación y Footer. Las secciones son fijas: no se crean ni se borran. |
+| **Contenido › Novedades** | Crear y editar novedades con imagen y fecha de publicación. Solo se muestran las que están marcadas como publicadas y cuya fecha ya pasó. |
+| **Contenido › Galería** | Subir varias fotos a la vez, cambiar el orden arrastrando, editar descripciones y borrar fotos. |
+| **Carta › Productos** | Productos con precio, categoría, imagen, destacado y activo. El orden se cambia arrastrando. |
+| **Carta › Categorías** | Categorías de la carta, también ordenables. |
+| **Comunidad › Newsletter** | Lista de suscriptores y botón **Exportar CSV**. |
+| **Configuración › Ajustes generales** | Logo, teléfono, WhatsApp (activa el botón «Reservar»), email, dirección, mapa, horarios y redes sociales. |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Imágenes:
+- Se aceptan JPG, PNG o WebP de hasta 5 MB.
+- Se convierten a WebP (máximo 1600 px) con una miniatura de 640 px.
+- Se guardan en `storage/app/public`.
+- Al reemplazar o borrar un registro, se eliminan también sus archivos.
 
-## License
+Cada vez que se guarda algo en el panel se limpia la caché del sitio público, así que los cambios se ven en el momento.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Imágenes con IA
+
+Los campos de imagen de productos, novedades, galería y secciones tienen el botón **Generar imagen con IA**. El flujo es:
+
+1. Escribís una descripción.
+2. Generás una vista previa.
+3. Elegís **Aceptar**, **Regenerar** o **Descartar**.
+
+Al aceptar, la imagen se guarda igual que una subida normal. Cada imagen generada se registra en `CREDITS.md`.
+
+Para generar imágenes en lote:
+
+```bash
+php artisan imagenes:generar --simular             # muestra lo que haría, sin gastar créditos
+php artisan imagenes:generar                       # completa las imágenes vacías: hero, productos, espacio y 4 fotos de galería
+php artisan imagenes:generar --solo=productos --reemplazar
+```
+
+Sin clave de API, el botón queda desactivado con un aviso y el comando termina con un mensaje. El sitio funciona igual.
+
+## Variables de entorno nuevas
+
+| Variable | Valor por defecto | Descripción |
+|---|---|---|
+| `APP_LOCALE` | `es` | Idioma del sitio y del panel. |
+| `APP_FAKER_LOCALE` | `es_AR` | Idioma de los datos de prueba. |
+| `IMAGE_AI_DRIVER` | vacío | `openai` para usar la API de imágenes de OpenAI; `fake` dibuja degradados sin conexión, para pruebas. Vacío desactiva la función. |
+| `IMAGE_AI_API_KEY` | vacío | Clave del servicio. Va solo en `.env`, nunca en el repositorio. |
+| `IMAGE_AI_MODEL` | `gpt-image-2.6-flare` | Modelo de imágenes. |
+| `IMAGE_AI_QUALITY` | `medium` | Calidad: `low`, `medium`, `high`, `auto`. |
+| `IMAGE_AI_TIMEOUT` | `120` | Tiempo máximo de espera, en segundos. |
+
+## Tests y calidad
+
+```bash
+php artisan test --compact
+vendor/bin/pint --format agent
+npm run build
+```
+
+Los tests cubren:
+- El acceso al panel según el tipo de usuario.
+- El CRUD de productos, novedades y galería.
+- La conversión y el borrado de imágenes.
+- Los ajustes y la exportación del newsletter.
+- El newsletter público.
+- La home con datos y sin datos.
+- El SEO (sitemap y robots).
+- La generación con IA, simulada sin red.
+
+## Producción
+
+- Configurá `APP_ENV=production` y `APP_URL` con el dominio real. `robots.txt` y `sitemap.xml` usan ese valor, y fuera de producción `robots.txt` bloquea a los buscadores.
+- Corré `php artisan optimize` y `php artisan filament:optimize` después de cada deploy.
