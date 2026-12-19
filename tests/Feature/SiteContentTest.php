@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Post;
 use App\Models\Product;
 use App\Models\Subscriber;
 use Database\Seeders\DatabaseSeeder;
@@ -52,5 +53,18 @@ class SiteContentTest extends TestCase
         $this->get('/')
             ->assertSee('Producto visible')
             ->assertDontSee('Producto oculto');
+    }
+
+    public function test_cached_content_survives_a_serializing_cache_store(): void
+    {
+        config(['cache.default' => 'file', 'cache.stores.file.path' => storage_path('framework/testing/cache-'.uniqid())]);
+        Post::factory()->create(['title' => 'Novedad en caché', 'published_at' => '2026-03-05 10:00:00']);
+
+        $this->get('/')->assertOk();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Novedad en caché')
+            ->assertSee('datetime="2026-03-05"', false);
     }
 }

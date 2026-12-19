@@ -96,7 +96,7 @@ class SiteContent
                 ->map(fn (Post $post): array => [
                     'title' => $post->title,
                     'excerpt' => (string) ($post->excerpt ?: str($post->body)->limit(140)),
-                    'published_at' => $post->published_at,
+                    'published_at' => $post->published_at?->toIso8601String(),
                     ...$this->image($post->image, $post->image_alt),
                 ])
                 ->all(),

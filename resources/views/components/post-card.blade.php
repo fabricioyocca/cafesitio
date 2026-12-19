@@ -1,5 +1,7 @@
 @props(['post'])
 
+@php($publishedAt = \Illuminate\Support\Carbon::parse($post['published_at']))
+
 <article class="post-card" data-reveal>
     <div class="post-card__media">
         @if ($post['image'])
@@ -7,8 +9,8 @@
         @endif
     </div>
     <div class="post-card__body">
-        <time class="post-card__date" datetime="{{ $post['published_at']->toDateString() }}">
-            {{ $post['published_at']->translatedFormat('j \\d\\e F, Y') }}
+        <time class="post-card__date" datetime="{{ $publishedAt->toDateString() }}">
+            {{ $publishedAt->translatedFormat('j \\d\\e F, Y') }}
         </time>
         <h3 class="post-card__title">{{ $post['title'] }}</h3>
         <p class="post-card__excerpt">{{ $post['excerpt'] }}</p>
