@@ -44,7 +44,7 @@ class GalleryImageResource extends Resource
     {
         return $schema
             ->components([
-                ImageUpload::make('image', 'gallery')->label('Foto')->required()->columnSpanFull(),
+                ImageUpload::make('image', 'gallery', 'square', 'Rincón acogedor de una cafetería con plantas y madera')->label('Foto')->required()->columnSpanFull(),
                 TextInput::make('alt')
                     ->label('Descripción (texto alternativo)')
                     ->required()

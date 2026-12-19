@@ -25,7 +25,7 @@ class ManageGalleryImages extends ManageRecords
                 ->modalHeading('Subir varias fotos a la galería')
                 ->modalSubmitActionLabel('Agregar a la galería')
                 ->schema([
-                    ImageUpload::make('photos', 'gallery')
+                    ImageUpload::make('photos', 'gallery', null)
                         ->label('Fotos')
                         ->multiple()
                         ->maxFiles(20)

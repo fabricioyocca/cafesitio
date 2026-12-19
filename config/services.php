@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'image_ai' => [
+        'driver' => env('IMAGE_AI_DRIVER'),
+        'api_key' => env('IMAGE_AI_API_KEY'),
+        'model' => env('IMAGE_AI_MODEL', 'gpt-image-2.6-flare'),
+        'quality' => env('IMAGE_AI_QUALITY', 'medium'),
+        'timeout' => (int) env('IMAGE_AI_TIMEOUT', 120),
+        'credits_path' => base_path('CREDITS.md'),
+    ],
+
 ];

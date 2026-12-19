@@ -11,9 +11,12 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  */
 class ImageUpload
 {
-    public static function make(string $name, string $directory): FileUpload
+    /**
+     * @param  'square'|'landscape'|'portrait'|null  $aiOrientation  Null hides the "Generar imagen con IA" action.
+     */
+    public static function make(string $name, string $directory, ?string $aiOrientation = 'landscape', string $aiSuggestedPrompt = ''): FileUpload
     {
-        return FileUpload::make($name)
+        $field = FileUpload::make($name)
             ->image()
             ->disk(ImageProcessor::DISK)
             ->directory($directory)
@@ -21,8 +24,14 @@ class ImageUpload
             ->acceptedFileTypes(ImageProcessor::ACCEPTED_MIME_TYPES)
             ->maxSize(ImageProcessor::MAX_UPLOAD_KILOBYTES)
             ->imageEditor()
-            ->preventFilePathTampering()
+            ->preventFilePathTampering(allowFilePathUsing: fn (string $file): bool => GenerateImageAction::wasAcceptedInSession($file))
             ->helperText('JPG, PNG o WebP, hasta 5 MB. Se convierte a WebP automáticamente.')
             ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => app(ImageProcessor::class)->store($file->getRealPath(), $directory));
+
+        if ($aiOrientation !== null) {
+            $field->hintAction(GenerateImageAction::make($directory, $aiOrientation, $aiSuggestedPrompt));
+        }
+
+        return $field;
     }
 }

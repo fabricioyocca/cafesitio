@@ -38,7 +38,7 @@ class PostForm
                             ->seconds(false)
                             ->default(now())
                             ->required(),
-                        ImageUpload::make('image', 'posts')->label('Imagen'),
+                        ImageUpload::make('image', 'posts', 'landscape', 'Escena de cafetería que acompañe esta novedad')->label('Imagen'),
                         TextInput::make('image_alt')
                             ->label('Texto alternativo')
                             ->requiredWith('image')

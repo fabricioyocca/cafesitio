@@ -38,13 +38,13 @@ class SiteSectionForm
                 Section::make('Imagen principal')
                     ->visible($hasImage)
                     ->schema([
-                        ImageUpload::make('image', 'sections')->label('Imagen'),
+                        ImageUpload::make('image', 'sections', 'portrait', 'Taza de café de especialidad en luz cálida sobre fondo crema')->label('Imagen'),
                         TextInput::make('image_alt')->label('Texto alternativo')->requiredWith('image')->maxLength(180),
                     ]),
                 Section::make('Imagen secundaria')
                     ->visible($hasSecondaryImage)
                     ->schema([
-                        ImageUpload::make('secondary_image', 'sections')->label('Imagen'),
+                        ImageUpload::make('secondary_image', 'sections', 'portrait', 'Detalle del interior de la cafetería')->label('Imagen'),
                         TextInput::make('secondary_image_alt')->label('Texto alternativo')->requiredWith('secondary_image')->maxLength(180),
                     ]),
             ]);

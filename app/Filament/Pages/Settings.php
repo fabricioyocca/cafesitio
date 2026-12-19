@@ -52,7 +52,7 @@ class Settings extends Page
                 Section::make('Marca')
                     ->schema([
                         TextInput::make('tagline')->label('Frase de marca')->required()->maxLength(80),
-                        ImageUpload::make('logo', 'settings')
+                        ImageUpload::make('logo', 'settings', null)
                             ->label('Logo')
                             ->imageEditor(false)
                             ->helperText('Opcional. PNG o WebP con fondo transparente y letras oscuras. Si lo dejás vacío se usa el logo original.'),

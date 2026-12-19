@@ -55,7 +55,7 @@ class ProductForm
                 Section::make('Imagen y visibilidad')
                     ->columnSpan(1)
                     ->schema([
-                        ImageUpload::make('image', 'products')->label('Imagen'),
+                        ImageUpload::make('image', 'products', 'square', 'Primer plano de un producto de cafetería sobre mesa de madera clara')->label('Imagen'),
                         TextInput::make('image_alt')
                             ->label('Texto alternativo')
                             ->helperText('Describe la foto para lectores de pantalla y buscadores.')
