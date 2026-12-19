@@ -27,7 +27,7 @@
                 @endforeach
             </ul>
             <a class="site-nav__mobile-cta" href="{{ $reservationUrl }}" target="_blank" rel="noopener noreferrer">
-                Reservar una mesa <x-icon name="arrow" />
+                Reservar una mesa <x-ui-icon name="arrow" />
             </a>
         </nav>
 

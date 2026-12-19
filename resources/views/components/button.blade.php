@@ -7,6 +7,6 @@
 >
     <span class="button__label">{{ $slot }}</span>
     @if ($icon)
-        <x-icon :name="$icon" class="button__icon" />
+        <x-ui-icon :name="$icon" class="button__icon" />
     @endif
 </a>

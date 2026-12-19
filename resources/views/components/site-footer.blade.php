@@ -30,7 +30,7 @@
                     >
                     <button class="button button--light" type="submit">
                         <span class="button__label">Suscribirme</span>
-                        <x-icon name="arrow" class="button__icon" />
+                        <x-ui-icon name="arrow" class="button__icon" />
                     </button>
                 </div>
                 @error('email')
@@ -48,7 +48,7 @@
             @foreach ($settings['socials'] as $social)
                 <li>
                     <a href="{{ $social['url'] }}" target="_blank" rel="noopener noreferrer">
-                        <x-icon :name="$social['network']" />
+                        <x-ui-icon :name="$social['network']" />
                         <span>{{ $social['handle'] }}</span>
                     </a>
                 </li>

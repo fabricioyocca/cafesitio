@@ -170,12 +170,12 @@
                     @foreach ($settings['socials'] as $social)
                         <li>
                             <a class="social-link" href="{{ $social['url'] }}" target="_blank" rel="noopener noreferrer">
-                                <x-icon :name="$social['network']" class="social-link__icon" />
+                                <x-ui-icon :name="$social['network']" class="social-link__icon" />
                                 <span class="social-link__text">
                                     <span class="social-link__handle">{{ $social['handle'] }}</span>
                                     <span class="social-link__label">{{ $social['label'] }}</span>
                                 </span>
-                                <x-icon name="arrow" class="social-link__arrow" />
+                                <x-ui-icon name="arrow" class="social-link__arrow" />
                             </a>
                         </li>
                     @endforeach
@@ -194,7 +194,7 @@
                                 <x-picture :src="$photo['image']" :alt="$photo['alt']" width="400" height="400" />
                                 <span class="gallery__overlay" aria-hidden="true">
                                     <span>{{ $photo['category'] }}</span>
-                                    <x-icon name="zoom" />
+                                    <x-ui-icon name="zoom" />
                                 </span>
                                 <span class="sr-only">Ampliar imagen</span>
                             </a>
@@ -207,9 +207,9 @@
                         <img src="" alt="" data-lightbox-image>
                         <figcaption class="lightbox__caption" data-lightbox-caption></figcaption>
                     </figure>
-                    <button class="lightbox__button lightbox__button--prev" type="button" data-lightbox-prev aria-label="Imagen anterior"><x-icon name="arrow-left" /></button>
-                    <button class="lightbox__button lightbox__button--next" type="button" data-lightbox-next aria-label="Imagen siguiente"><x-icon name="arrow" /></button>
-                    <button class="lightbox__button lightbox__button--close" type="button" data-lightbox-close aria-label="Cerrar"><x-icon name="close" /></button>
+                    <button class="lightbox__button lightbox__button--prev" type="button" data-lightbox-prev aria-label="Imagen anterior"><x-ui-icon name="arrow-left" /></button>
+                    <button class="lightbox__button lightbox__button--next" type="button" data-lightbox-next aria-label="Imagen siguiente"><x-ui-icon name="arrow" /></button>
+                    <button class="lightbox__button lightbox__button--close" type="button" data-lightbox-close aria-label="Cerrar"><x-ui-icon name="close" /></button>
                 </dialog>
             @endif
         </section>
@@ -240,7 +240,7 @@
 
                     <dl class="visit__details" data-reveal>
                         <div class="visit__row">
-                            <dt><x-icon name="pin" /> Dirección</dt>
+                            <dt><x-ui-icon name="pin" /> Dirección</dt>
                             <dd>
                                 @if ($settings['address'])
                                     {{ $settings['address'] }}@if ($settings['city']), {{ $settings['city'] }}@endif
@@ -250,7 +250,7 @@
                             </dd>
                         </div>
                         <div class="visit__row">
-                            <dt><x-icon name="clock" /> Horarios</dt>
+                            <dt><x-ui-icon name="clock" /> Horarios</dt>
                             <dd>
                                 <ul class="hours">
                                     @foreach ($settings['hours'] as $hour)
