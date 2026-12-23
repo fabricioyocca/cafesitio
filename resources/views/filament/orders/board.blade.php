@@ -99,7 +99,7 @@
                                     @endif
                                 @endforeach
 
-                                @if ($user->can('moveTo', [$order, OrderStatus::Cancelled]))
+                                @if (! $order->isPaid() && $user->can('moveTo', [$order, OrderStatus::Cancelled]))
                                     {{ ($this->cancelOrderAction)(['order' => $order->id, 'from' => $order->status->value]) }}
                                 @endif
                             </footer>

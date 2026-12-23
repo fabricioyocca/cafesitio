@@ -97,6 +97,12 @@ class OrdersBoard extends Page
     {
         $order = Order::query()->findOrFail($orderId);
 
+        if ($to === OrderStatus::Cancelled && $order->isPaid()) {
+            Notification::make()->warning()->title("El pedido {$order->displayNumber()} ya está pagado. Primero hay que anular el cobro.")->send();
+
+            return;
+        }
+
         if (! app(OrderWorkflow::class)->move($order, $from, $to, auth()->user())) {
             Notification::make()->warning()->title("Otra persona ya cambió el pedido {$order->displayNumber()}.")->send();
         }

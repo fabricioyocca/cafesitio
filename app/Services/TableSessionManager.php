@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\TableHasDebtException;
 use App\Models\DiningTable;
 use App\Models\TableSession;
 use App\Models\User;
@@ -47,16 +48,29 @@ class TableSessionManager
     /**
      * Close the table. The code and every tab opened with it stop working. The
      * permission is checked with the session locked, so an order cannot slip in.
+     * Leaving something unpaid needs a reason, which stays on record.
      *
      * @throws AuthorizationException
+     * @throws TableHasDebtException
      */
-    public function close(TableSession $session, User $closedBy): void
+    public function close(TableSession $session, User $closedBy, ?string $unpaidReason = null): void
     {
-        DB::transaction(function () use ($session, $closedBy): void {
+        DB::transaction(function () use ($session, $closedBy, $unpaidReason): void {
             TableSession::query()->lockForUpdate()->findOrFail($session->id);
             Gate::forUser($closedBy)->authorize('close', $session);
 
-            $session->update(['is_open' => null, 'closed_at' => now(), 'closed_by' => $closedBy->id]);
+            $hasDebt = $session->unpaidOrders()->exists();
+
+            if ($hasDebt && blank($unpaidReason)) {
+                throw new TableHasDebtException('La mesa tiene consumo sin cobrar.');
+            }
+
+            $session->update([
+                'is_open' => null,
+                'closed_at' => now(),
+                'closed_by' => $closedBy->id,
+                'unpaid_reason' => $hasDebt ? $unpaidReason : null,
+            ]);
         });
     }
 

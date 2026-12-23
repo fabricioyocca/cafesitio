@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -15,7 +16,8 @@ class OrderWorkflow
 {
     /**
      * Move the order if it is still in the status the person saw on their screen.
-     * Returns false when somebody else changed it first.
+     * Returns false when somebody else changed it first. A paid order cannot be
+     * cancelled, because the money would stay without anything behind it.
      *
      * @throws AuthorizationException
      */
@@ -30,6 +32,7 @@ class OrderWorkflow
         return Order::query()
             ->whereKey($order->id)
             ->where('status', $from)
+            ->when($to === OrderStatus::Cancelled, fn (Builder $query): Builder => $query->whereNull('payment_id'))
             ->update(['status' => $to, 'status_changed_at' => now(), 'status_changed_by' => $user->id]) === 1;
     }
 }

@@ -2,20 +2,37 @@
 
 namespace App\Filament\Orders\Pages;
 
+use App\Enums\PaymentMethod;
+use App\Exceptions\PaymentCannotBeRecordedException;
+use App\Exceptions\TableHasDebtException;
 use App\Models\DiningTable;
+use App\Models\Order;
+use App\Models\Payment;
 use App\Models\TableSession;
+use App\Services\PaymentRecorder;
 use App\Services\TableAccess;
 use App\Services\TableSessionManager;
 use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\TextSize;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 
 /**
  * Tables of the restaurant: open them, hand out the code and see what each person ordered.
@@ -33,6 +50,15 @@ class TablesBoard extends Page
     protected static ?int $navigationSort = 2;
 
     protected string $view = 'filament.orders.tables';
+
+    /**
+     * Unpaid orders when the payment form was opened. Only these are charged, so an order
+     * that arrives meanwhile stays as debt instead of slipping into the payment.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $orderIdsToCharge = [];
 
     public static function canAccess(): bool
     {
@@ -79,9 +105,78 @@ class TablesBoard extends Page
             ->modalHeading(fn (array $arguments): string => 'Cuentas de la '.DiningTable::query()->find($arguments['table'])?->name())
             ->modalContent(fn (array $arguments): View => view('filament.orders.accounts', [
                 'guests' => $this->openSession($arguments)?->guests()->with('billableOrders.items')->orderBy('id')->get() ?? collect(),
+                'payments' => $this->openSession($arguments)?->payments()->whereNull('voided_at')->orderBy('id')->get() ?? collect(),
             ]))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Cerrar');
+    }
+
+    public function chargeTableAction(): Action
+    {
+        return Action::make('chargeTable')
+            ->label('Cobrar')
+            ->icon(Heroicon::OutlinedBanknotes)
+            ->authorize(fn (): bool => Gate::allows('create', Payment::class))
+            ->modalHeading(fn (array $arguments): string => 'Cobrar la '.DiningTable::query()->find($arguments['table'])?->name())
+            ->modalWidth(Width::Large)
+            ->mountUsing(function (array $arguments, Schema $schema): void {
+                $this->orderIdsToCharge = $this->openSession($arguments)?->unpaidOrders()->pluck('orders.id')->all() ?? [];
+
+                $schema->fill(['guests' => $this->ordersToCharge()->pluck('table_guest_id')->unique()->values()->all()]);
+            })
+            ->schema([
+                CheckboxList::make('guests')
+                    ->label('Qué cuentas se pagan')
+                    ->options(fn (): array => $this->ordersToCharge()
+                        ->groupBy('table_guest_id')
+                        ->map(fn (EloquentCollection $orders): string => "{$orders->first()->guest->name} — ".Money::format($this->totalCents($orders)))
+                        ->all())
+                    ->required()
+                    ->live(),
+                ToggleButtons::make('method')->label('Medio de pago')->options(PaymentMethod::class)->inline()->required(),
+                TextInput::make('tip')
+                    ->label('Propina (opcional)')
+                    ->helperText('En pesos, sin puntos ni centavos.')
+                    ->prefix('$')
+                    ->integer()
+                    ->minValue(0)
+                    ->maxValue(9_999_999)
+                    ->live(debounce: 400),
+                Text::make(fn (Get $get): string => 'Total a cobrar: '.Money::format(
+                    $this->totalCents($this->ordersToCharge($get('guests') ?? [])) + $this->tipCents($get('tip'))
+                ))->size(TextSize::Large)->weight(FontWeight::Bold)->color('primary'),
+            ])
+            ->modalSubmitActionLabel('Registrar cobro')
+            ->modalCancelActionLabel('Volver')
+            ->action(function (array $arguments, array $data, PaymentRecorder $payments): void {
+                $session = $this->openSession($arguments);
+
+                if (! $session) {
+                    return;
+                }
+
+                try {
+                    $payment = $payments->record(
+                        $session,
+                        $this->ordersToCharge($data['guests'])->modelKeys(),
+                        $data['method'],
+                        $this->tipCents($data['tip']),
+                        auth()->user(),
+                    );
+                } catch (PaymentCannotBeRecordedException $exception) {
+                    Notification::make()->danger()->title($exception->getMessage())->send();
+
+                    return;
+                }
+
+                $isSettled = $session->unpaidOrders()->doesntExist();
+
+                Notification::make()
+                    ->success()
+                    ->title('Cobro registrado: '.Money::format($payment->totalCents()))
+                    ->body($isSettled ? "La {$session->table->name()} no debe nada. Ya se puede cerrar." : 'Todavía queda consumo sin cobrar en la mesa.')
+                    ->send();
+            });
     }
 
     public function closeTableAction(): Action
@@ -93,9 +188,12 @@ class TablesBoard extends Page
             ->requiresConfirmation()
             ->modalHeading(fn (array $arguments): string => 'Cerrar la '.DiningTable::query()->find($arguments['table'])?->name())
             ->modalDescription(fn (array $arguments): string => $this->closingSummary($this->openSession($arguments)))
+            ->schema(fn (array $arguments): array => $this->openSession($arguments)?->unpaidOrders()->exists() ? [
+                TextInput::make('unpaid_reason')->label('¿Por qué se cierra sin cobrar?')->required()->maxLength(200),
+            ] : [])
             ->modalSubmitActionLabel('Sí, cerrar mesa')
             ->modalCancelActionLabel('Volver')
-            ->action(function (array $arguments, TableSessionManager $sessions): void {
+            ->action(function (array $arguments, array $data, TableSessionManager $sessions): void {
                 $session = $this->openSession($arguments);
 
                 if (! $session) {
@@ -103,9 +201,13 @@ class TablesBoard extends Page
                 }
 
                 try {
-                    $sessions->close($session, auth()->user());
+                    $sessions->close($session, auth()->user(), $data['unpaid_reason'] ?? null);
                 } catch (AuthorizationException) {
-                    Notification::make()->danger()->title('La mesa tiene consumo. La tiene que cerrar caja.')->send();
+                    Notification::make()->danger()->title('La mesa tiene consumo sin cobrar. La tiene que cerrar caja.')->send();
+
+                    return;
+                } catch (TableHasDebtException $exception) {
+                    Notification::make()->danger()->title($exception->getMessage())->body('Cobrala, o volvé a cerrar y explicá el motivo.')->send();
 
                     return;
                 }
@@ -138,9 +240,39 @@ class TablesBoard extends Page
             ->where(fn ($query) => $query->where('is_active', true)->orWhereHas('openSession'))
             ->with(['openSession' => fn ($query) => $query
                 ->withCount(['guests', 'pendingOrders'])
-                ->withSum('billableOrders as consumption', 'total')])
+                ->withSum('billableOrders as consumption', 'total')
+                ->withSum('unpaidOrders as debt', 'total')])
             ->orderBy('number')
             ->get();
+    }
+
+    /**
+     * Orders in the payment being recorded, optionally only those of some customers.
+     *
+     * @param  list<int|string>|null  $guestIds
+     * @return EloquentCollection<int, Order>
+     */
+    private function ordersToCharge(?array $guestIds = null): EloquentCollection
+    {
+        return Order::query()
+            ->whereKey($this->orderIdsToCharge)
+            ->when($guestIds !== null, fn ($query) => $query->whereIn('table_guest_id', $guestIds))
+            ->with('guest')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @param  EloquentCollection<int, Order>  $orders
+     */
+    private function totalCents(EloquentCollection $orders): int
+    {
+        return $orders->sum(fn (Order $order): int => Money::toCents($order->total));
+    }
+
+    private function tipCents(mixed $tip): int
+    {
+        return is_numeric($tip) ? max(0, Money::toCents($tip)) : 0;
     }
 
     /**
@@ -161,10 +293,10 @@ class TablesBoard extends Page
             return 'La mesa ya está cerrada.';
         }
 
-        $consumption = Money::format(Money::toCents($session->billableOrders()->sum('total')));
+        $debt = Money::toCents($session->unpaidOrders()->sum('total'));
         $pending = $session->pendingOrders()->count();
 
-        return "Consumo: {$consumption}. "
+        return ($debt > 0 ? 'Falta cobrar '.Money::format($debt).'. ' : 'No debe nada. ')
             .($pending > 0 ? "Atención: hay {$pending} sin entregar. " : '')
             .'El código deja de servir y los clientes ya no pueden pedir.';
     }

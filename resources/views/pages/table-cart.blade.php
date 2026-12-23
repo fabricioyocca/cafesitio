@@ -9,7 +9,7 @@
 
 @php
     $cartTotal = $lines->sum(fn (CartLine $line): int => $line->totalCents());
-    $accountTotal = $orders->sum(fn (Order $order): int => Money::toCents($order->total));
+    $accountTotal = $orders->reject->isPaid()->sum(fn (Order $order): int => Money::toCents($order->total));
     $maxQuantity = config('ordering.max_quantity');
 @endphp
 
@@ -69,13 +69,13 @@
                 <section class="account" aria-labelledby="account-title">
                     <h2 class="order-page__subtitle" id="account-title">Mi cuenta</h2>
                     @foreach ($orders as $order)
-                        <h3 class="account__order">Pedido {{ $order->displayNumber() }}</h3>
+                        <h3 class="account__order">Pedido {{ $order->displayNumber() }}@if ($order->isPaid()) · Pagado @endif</h3>
                         @foreach ($order->items as $item)
                             <x-order-line :name="$item->name" :quantity="$item->quantity" :removed="$item->removed_ingredients" :extras="$item->extras" :note="$item->note" :total-cents="$item->totalCents()" />
                         @endforeach
                     @endforeach
                     <p class="order-total"><span>Total a pagar</span> <strong>{{ Money::format($accountTotal) }}</strong></p>
-                    <p class="order-page__hint">Cuando termines, pedile la cuenta al personal.</p>
+                    <p class="order-page__hint">{{ $accountTotal > 0 ? 'Cuando termines, pedile la cuenta al personal.' : 'Tu cuenta está paga. ¡Gracias!' }}</p>
                 </section>
             @endif
         </div>

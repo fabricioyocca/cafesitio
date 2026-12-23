@@ -3,15 +3,23 @@
 
 <div class="accounts">
     @forelse ($guests as $guest)
+        @php($debt = $guest->billableOrders->reject->isPaid()->sum(fn (Order $order): int => Money::toCents($order->total)))
         <section class="accounts__guest">
             <h3 class="accounts__name">
                 <span>{{ $guest->name }}</span>
-                <strong>{{ Money::format($guest->billableOrders->sum(fn (Order $order): int => Money::toCents($order->total))) }}</strong>
+                @if ($debt > 0)
+                    <strong>Debe {{ Money::format($debt) }}</strong>
+                @elseif ($guest->billableOrders->isNotEmpty())
+                    <strong class="accounts__paid">Pagó todo</strong>
+                @endif
             </h3>
             @forelse ($guest->billableOrders as $order)
                 <ul class="accounts__items">
                     @foreach ($order->items as $item)
-                        <li><span>{{ $order->displayNumber() }} · {{ $item->quantity }} × {{ $item->name }}</span> <span>{{ Money::format($item->totalCents()) }}</span></li>
+                        <li>
+                            <span>{{ $order->displayNumber() }} · {{ $item->quantity }} × {{ $item->name }}@if ($order->isPaid()) <span class="accounts__paid">· Pagado</span>@endif</span>
+                            <span>{{ Money::format($item->totalCents()) }}</span>
+                        </li>
                     @endforeach
                 </ul>
             @empty
@@ -21,4 +29,18 @@
     @empty
         <p class="board__empty">Nadie entró con el código todavía.</p>
     @endforelse
+
+    @if ($payments->isNotEmpty())
+        <section>
+            <h3 class="accounts__name">Cobros</h3>
+            <ul class="accounts__items">
+                @foreach ($payments as $payment)
+                    <li>
+                        <span>{{ $payment->created_at->timezone(config('ordering.timezone'))->format('H:i') }} · {{ $payment->method->getLabel() }}@if ($payment->tipCents() > 0) · incluye {{ Money::format($payment->tipCents()) }} de propina @endif</span>
+                        <span>{{ Money::format($payment->totalCents()) }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
 </div>

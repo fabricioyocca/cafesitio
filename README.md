@@ -78,13 +78,20 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 | Rol | Qué puede hacer |
 |---|---|
 | **Cocina** | Ver los pedidos y pasarlos de *Nuevos* a *En preparación* y *Listos*, o volver un paso atrás. |
-| **Mozo** | Abrir mesas, ver y renovar códigos, ver las cuentas, marcar como entregado y cancelar lo que la cocina no empezó. Cierra solo mesas sin consumo. |
-| **Caja** | Lo mismo que el mozo, y además cancela cualquier pedido sin entregar y cierra mesas con consumo. |
+| **Mozo** | Abrir mesas, ver y renovar códigos, ver las cuentas, marcar como entregado y cancelar lo que la cocina no empezó. Cierra solo mesas que no deben nada. |
+| **Caja** | Lo mismo que el mozo, y además cancela cualquier pedido sin entregar y sin pagar, registra y anula cobros, y cierra mesas con deuda explicando el motivo. |
 
 - Los administradores pueden hacer todo.
 - La pantalla se actualiza cada 5 segundos. El sonido se activa con un botón en cada dispositivo: a la cocina le avisa de los pedidos nuevos, y a mozo y caja de los que están listos.
 - Los pedidos se marcan como demorados a los 15 minutos (`late_after_minutes` en `config/ordering.php`).
 - Queda registrado quién hizo el último cambio de cada pedido, y quién abrió y cerró cada mesa.
+
+**Cobros en caja**
+
+- En **Mesas**, *Cobrar* permite elegir qué cuentas se pagan, el medio de pago y la propina. Se cobran solo los pedidos que se ven en ese momento: si entra otro, queda como deuda.
+- Una mesa sin deuda aparece como *Pagada*. Para cerrar una con deuda hay que escribir el motivo.
+- **Cobros** muestra lo cobrado en el día por medio de pago, las propinas y las mesas cerradas sin cobrar.
+- Un cobro no se borra, se anula con un motivo, y solo mientras la mesa sigue abierta. Un pedido pagado no se puede cancelar sin anular antes su cobro.
 
 ### Imágenes con IA
 
@@ -136,7 +143,7 @@ Los tests cubren:
 - La home con datos y sin datos.
 - La carta independiente, las mesas y sus QR.
 - Los pedidos desde la mesa: código, privacidad entre clientes, precios y numeración.
-- El panel de pedidos: permisos por rol, tablero de cocina, mesas y personal.
+- El panel de pedidos: permisos por rol, tablero de cocina, mesas, cobros y personal.
 - El SEO (sitemap y robots).
 - La generación con IA, simulada sin red.
 

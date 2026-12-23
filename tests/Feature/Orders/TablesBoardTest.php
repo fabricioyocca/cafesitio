@@ -4,10 +4,13 @@ namespace Tests\Feature\Orders;
 
 use App\Enums\OrderStatus;
 use App\Enums\StaffRole;
+use App\Exceptions\TableHasDebtException;
+use App\Filament\Orders\Pages\PaymentsBoard;
 use App\Filament\Orders\Pages\TablesBoard;
 use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\TableGuest;
 use App\Models\TableSession;
 use App\Models\User;
@@ -80,33 +83,60 @@ class TablesBoardTest extends TestCase
             ->assertMountedActionModalSee([$guest->name, 'Milanesa', "$\u{00A0}7.000"]);
     }
 
-    public function test_cashier_closes_a_table_after_seeing_what_is_pending_and_it_can_be_opened_again(): void
+    public function test_cashier_needs_a_reason_to_close_a_table_with_debt_and_it_can_be_opened_again(): void
     {
         $cashier = $this->actingAsStaff(StaffRole::Cashier);
         $session = $this->sessionWithOrder(7000);
 
         Livewire::test(TablesBoard::class)
             ->mountAction($this->action('closeTable', $session->table))
-            ->assertMountedActionModalSee(["$\u{00A0}7.000", 'hay 1 sin entregar'])
+            ->assertMountedActionModalSee(["Falta cobrar $\u{00A0}7.000", 'hay 1 sin entregar'])
+            ->callMountedAction()
+            ->assertHasFormErrors(['unpaid_reason' => 'required'])
+            ->setActionData(['unpaid_reason' => 'Se fueron sin pagar'])
             ->callMountedAction();
 
         $session->refresh();
         $this->assertNull($session->is_open);
         $this->assertNotNull($session->closed_at);
         $this->assertSame($cashier->id, $session->closed_by);
+        $this->assertSame('Se fueron sin pagar', $session->unpaid_reason);
         $this->assertFalse(app(TableSessionManager::class)->open($session->table)->is($session));
+
+        Livewire::test(PaymentsBoard::class)->assertSee(['Mesas cerradas sin cobrar', 'Se fueron sin pagar', "$\u{00A0}7.000"]);
     }
 
-    public function test_waiter_cannot_close_a_table_with_consumption(): void
+    public function test_table_is_not_closed_without_a_reason_when_an_order_arrives_at_the_last_moment(): void
+    {
+        $cashier = $this->actingAsStaff(StaffRole::Cashier);
+        $session = $this->sessionWithOrder(7000);
+
+        $this->assertThrows(fn () => app(TableSessionManager::class)->close($session, $cashier), TableHasDebtException::class);
+        $this->assertTrue($session->refresh()->is_open);
+    }
+
+    public function test_waiter_cannot_close_a_table_with_debt(): void
     {
         $this->actingAsStaff(StaffRole::Waiter);
         $session = $this->sessionWithOrder(7000);
 
         Livewire::test(TablesBoard::class)
-            ->callAction($this->action('closeTable', $session->table))
-            ->assertNotified('La mesa tiene consumo. La tiene que cerrar caja.');
+            ->callAction($this->action('closeTable', $session->table), ['unpaid_reason' => 'Me lo pidieron'])
+            ->assertNotified('La mesa tiene consumo sin cobrar. La tiene que cerrar caja.');
 
         $this->assertTrue($session->refresh()->is_open);
+    }
+
+    public function test_waiter_can_close_a_paid_table(): void
+    {
+        $this->actingAsStaff(StaffRole::Waiter);
+        $session = $this->sessionWithOrder(7000);
+        Order::query()->update(['payment_id' => Payment::factory()->for($session, 'session')->create()->id]);
+
+        Livewire::test(TablesBoard::class)->callAction($this->action('closeTable', $session->table));
+
+        $this->assertNull($session->refresh()->is_open);
+        $this->assertNull($session->unpaid_reason);
     }
 
     public function test_waiter_can_close_a_table_that_ordered_nothing(): void

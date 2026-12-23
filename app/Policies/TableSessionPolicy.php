@@ -32,11 +32,11 @@ class TableSessionPolicy
     }
 
     /**
-     * A waiter can only close a table that ordered nothing, for example when the customers leave.
+     * A waiter can only close a table that owes nothing: it was paid, or nobody ordered.
      */
     public function close(User $user, TableSession $session): bool
     {
         return $user->role === StaffRole::Cashier
-            || ($user->role === StaffRole::Waiter && $session->billableOrders()->doesntExist());
+            || ($user->role === StaffRole::Waiter && $session->unpaidOrders()->doesntExist());
     }
 }

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['table_guest_id', 'business_date', 'number', 'status', 'total', 'status_changed_at', 'status_changed_by'])]
+#[Fillable(['table_guest_id', 'business_date', 'number', 'status', 'total', 'status_changed_at', 'status_changed_by', 'payment_id'])]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -49,6 +49,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class)->orderBy('id');
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->payment_id !== null;
     }
 
     /**
