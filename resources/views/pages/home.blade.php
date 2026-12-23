@@ -125,26 +125,12 @@
                 <div class="menu__header">
                     <x-section-heading number="02" eyebrow="La carta" title="Para todos los días." id="menu-title" lead="Café de especialidad, panadería de masa madre y cocina simple, hecha con tiempo." />
 
-                    @if (count($categories) > 1)
-                        <div class="menu-filters" role="group" aria-label="Filtrar la carta por categoría" data-menu-filters>
-                            <button class="menu-filters__button" type="button" aria-pressed="true" data-filter="*">Todo</button>
-                            @foreach ($categories as $category)
-                                <button class="menu-filters__button" type="button" aria-pressed="false" data-filter="{{ $category }}">{{ $category }}</button>
-                            @endforeach
-                        </div>
-                    @endif
+                    <x-menu-filters :categories="$categories" />
                 </div>
 
-                @if (count($products))
-                    <div class="menu__grid" data-menu-grid>
-                        @foreach ($products as $product)
-                            <x-product-card :product="$product" />
-                        @endforeach
-                    </div>
-                    <p class="sr-only" role="status" data-menu-status></p>
-                @else
-                    <p class="empty-state">Estamos preparando la carta. Volvé pronto.</p>
-                @endif
+                <x-menu-grid :products="$products" />
+
+                <x-button :href="route('menu')" variant="outline" class="menu__standalone-link">Ver solo la carta</x-button>
             </div>
         </section>
 

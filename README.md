@@ -42,6 +42,7 @@ Solo los usuarios con `is_admin` pueden entrar al panel; el resto recibe un erro
 | **Contenido › Galería** | Subir varias fotos a la vez, cambiar el orden arrastrando, editar descripciones y borrar fotos. |
 | **Carta › Productos** | Productos con precio, categoría, imagen, destacado y activo. El orden se cambia arrastrando. |
 | **Carta › Categorías** | Categorías de la carta, también ordenables. |
+| **Restaurante › Mesas y QR** | Mesas con número y sector. Cada una tiene su propio QR para ver, imprimir o regenerar. También se imprime el QR general de la carta. |
 | **Comunidad › Newsletter** | Lista de suscriptores y botón **Exportar CSV**. |
 | **Configuración › Ajustes generales** | Logo, teléfono, WhatsApp (activa el botón «Reservar»), email, dirección, mapa, horarios y redes sociales. |
 
@@ -52,6 +53,13 @@ Imágenes:
 - Al reemplazar o borrar un registro, se eliminan también sus archivos.
 
 Cada vez que se guarda algo en el panel se limpia la caché del sitio público, así que los cambios se ven en el momento.
+
+### Carta y QR de las mesas
+
+- `/carta` muestra solo la carta, sin el resto del sitio.
+- El QR de cada mesa abre `/mesa/{token}`. El token es aleatorio, así que no se puede llegar a una mesa cambiando un número en la dirección.
+- Al regenerar el QR de una mesa, el que estaba impreso deja de funcionar.
+- Los QR usan la dirección desde la que entrás al panel. Imprimí los definitivos entrando desde el dominio final con HTTPS.
 
 ### Imágenes con IA
 
@@ -100,6 +108,7 @@ Los tests cubren:
 - Los ajustes y la exportación del newsletter.
 - El newsletter público.
 - La home con datos y sin datos.
+- La carta independiente, las mesas y sus QR.
 - El SEO (sitemap y robots).
 - La generación con IA, simulada sin red.
 

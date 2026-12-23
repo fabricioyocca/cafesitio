@@ -26,6 +26,10 @@ export function initMenuFilter(filters, { gsap, reduceMotion }) {
                 }
             });
 
+            if (grid.getBoundingClientRect().top < 0) {
+                grid.scrollIntoView({ block: 'start' });
+            }
+
             if (status) {
                 status.textContent = `${visible.length} ${visible.length === 1 ? 'producto' : 'productos'} en ${filter === '*' ? 'toda la carta' : filter}.`;
             }

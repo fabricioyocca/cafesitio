@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Controllers\QrPrintController;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -18,6 +19,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -39,7 +41,7 @@ class AdminPanelProvider extends PanelProvider
                 'gray' => Color::Stone,
             ])
             ->font('Instrument Sans')
-            ->navigationGroups(['Contenido', 'Carta', 'Comunidad', 'Configuración'])
+            ->navigationGroups(['Contenido', 'Carta', 'Restaurante', 'Comunidad', 'Configuración'])
             ->navigationItems([
                 NavigationItem::make('Ver el sitio')
                     ->url(fn (): string => route('home'), shouldOpenInNewTab: true)
@@ -68,6 +70,11 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            ->authenticatedRoutes(function (): void {
+                Route::get('/qr/mesas', [QrPrintController::class, 'tables'])->name('qr.tables');
+                Route::get('/qr/mesas/{table}', [QrPrintController::class, 'table'])->name('qr.table');
+                Route::get('/qr/carta', [QrPrintController::class, 'menu'])->name('qr.menu');
+            });
     }
 }

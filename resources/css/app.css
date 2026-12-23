@@ -432,6 +432,31 @@ button { font: inherit; color: inherit; }
 .menu-filters__button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
 .menu__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(2rem, 3vw, 3rem) clamp(1.25rem, 2.2vw, 2rem); }
+.menu__standalone-link { margin-top: clamp(2.5rem, 5vw, 4rem); }
+
+/* Carta independiente (/carta y QR de mesa) */
+.menu-bar { border-bottom: 1px solid var(--line-dark); }
+.menu-bar__inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: var(--header-height); }
+.menu-bar__logo { width: 7.25rem; flex: none; }
+.menu-bar__link { padding-block: .75rem; font-size: .85rem; text-underline-offset: .3em; }
+.menu-bar__table { display: flex; flex-direction: column; margin: 0; text-align: right; line-height: 1.2; }
+.menu-bar__table strong { font-family: var(--serif); font-size: 1.5rem; font-weight: 500; }
+.menu-bar__table span { color: var(--warm-text); font-size: .8rem; }
+.menu-page { padding-block: clamp(2rem, 5vw, 4rem) clamp(4rem, 8vw, 7rem); }
+.menu-page__title { margin: 0; font-family: var(--serif); font-weight: 300; font-size: clamp(2.75rem, 6vw, 4.5rem); line-height: 1; letter-spacing: -.02em; }
+.menu-page__filters {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    flex-wrap: nowrap;
+    margin: 1.25rem calc(-1 * var(--gutter)) 1.5rem;
+    padding: .75rem var(--gutter);
+    background: var(--paper);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.menu-page .menu__grid { scroll-margin-top: 5rem; }
+.menu-page__filters .menu-filters__button { flex: none; min-height: 2.75rem; }
 .product-card { display: flex; flex-direction: column; }
 .product-card[hidden] { display: none; }
 .product-card__media {

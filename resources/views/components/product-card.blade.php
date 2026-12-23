@@ -1,6 +1,6 @@
-@props(['product'])
+@props(['product', 'reveal' => true])
 
-<article class="product-card" data-category="{{ $product['category'] }}" data-reveal>
+<article class="product-card" data-category="{{ $product['category'] }}" @if ($reveal) data-reveal @endif>
     <div class="product-card__media">
         @if ($product['image'])
             <x-picture :src="$product['image']" :srcset="$product['srcset'] ?? null" sizes="(max-width: 480px) 6.5rem, (max-width: 760px) 50vw, 25vw" :alt="$product['image_alt']" width="400" height="300" />
