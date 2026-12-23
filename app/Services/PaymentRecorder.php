@@ -65,6 +65,7 @@ class PaymentRecorder
     /**
      * Undo a payment recorded by mistake: its orders are unpaid again. Returns false when
      * it was already voided or the table is closed, since the debt could not be charged.
+     * Online payments are refunded in Mercado Pago, which then tells us.
      *
      * @throws AuthorizationException
      */
@@ -76,7 +77,7 @@ class PaymentRecorder
             $session = TableSession::query()->lockForUpdate()->findOrFail($payment->table_session_id);
             $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
 
-            if (! $session->is_open || $payment->isVoided()) {
+            if (! $session->is_open || $payment->isVoided() || $payment->isOnline()) {
                 return false;
             }
 

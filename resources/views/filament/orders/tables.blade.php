@@ -25,6 +25,9 @@
                                 @if ($isBlocked($table))
                                     <p class="table-card__warning" role="alert">Bloqueada por muchos códigos fallidos. Generá uno nuevo.</p>
                                 @endif
+                                @if ($session->active_checkouts_count > 0)
+                                    <p class="table-card__paying">Pagando con Mercado Pago…</p>
+                                @endif
                                 <dl class="table-card__facts">
                                     <div><dt>Personas</dt><dd>{{ $session->guests_count }}</dd></div>
                                     <div><dt>Sin entregar</dt><dd>{{ $session->pending_orders_count }}</dd></div>

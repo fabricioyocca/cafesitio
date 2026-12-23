@@ -17,6 +17,10 @@ export function initSubmitOnce(forms) {
     window.addEventListener('pageshow', () => forms.forEach((form) => delete form.dataset.isSubmitting));
 }
 
+function formatPesos(amount) {
+    return `$\u00a0${amount.toLocaleString('es-AR', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;
+}
+
 /**
  * Shows the price with the chosen extras. The server calculates the one that counts.
  */
@@ -31,9 +35,35 @@ export function initProductTotal(form) {
             .reduce((sum, extra) => sum + Number(extra.dataset.price), Number(form.dataset.basePrice));
         const total = (unit * Number(quantity.value)) / 100;
 
-        output.textContent = `$\u00a0${total.toLocaleString('es-AR', { minimumFractionDigits: Number.isInteger(total) ? 0 : 2, maximumFractionDigits: 2 })}`;
+        output.textContent = formatPesos(total);
     }
 
     form.addEventListener('change', update);
+    update();
+}
+
+/**
+ * Shows what will be paid with the chosen tip. The server calculates the one that counts.
+ */
+export function initPaymentTotal(form) {
+    const output = form.querySelector('[data-payment-total]');
+    const other = form.querySelector('[data-other-tip]');
+
+    function update() {
+        const cents = Number(form.querySelector('[name="scope"]:checked, [name="scope"][type="hidden"]').dataset.cents);
+        const tip = form.querySelector('[name="tip"]:checked').value;
+        const isOther = tip === 'other';
+
+        other.hidden = !isOther;
+        other.querySelector('input').required = isOther;
+
+        const percentage = Number(tip) || 0;
+        const tipPesos = isOther ? Number(form.elements.tip_amount.value) || 0 : Math.round((cents * percentage) / 100 / 100);
+
+        output.textContent = formatPesos(cents / 100 + tipPesos);
+    }
+
+    form.addEventListener('input', update);
+    window.addEventListener('pageshow', update);
     update();
 }

@@ -69,6 +69,7 @@
 .table-card__code { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
 .table-card__code strong { font-size: 2rem; line-height: 1; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 .table-card__warning { margin: 0; color: var(--op-without); font-weight: 600; }
+.table-card__paying { margin: 0; color: var(--op-late); font-weight: 600; }
 .table-card__facts { display: grid; gap: .25rem; margin: 0; }
 .table-card__facts div { display: flex; justify-content: space-between; }
 .table-card__facts dt { color: var(--op-muted); }

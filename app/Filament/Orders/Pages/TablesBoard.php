@@ -9,6 +9,7 @@ use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\TableSession;
+use App\Services\OnlinePayments;
 use App\Services\PaymentRecorder;
 use App\Services\TableAccess;
 use App\Services\TableSessionManager;
@@ -120,11 +121,20 @@ class TablesBoard extends Page
             ->modalHeading(fn (array $arguments): string => 'Cobrar la '.DiningTable::query()->find($arguments['table'])?->name())
             ->modalWidth(Width::Large)
             ->mountUsing(function (array $arguments, Schema $schema): void {
-                $this->orderIdsToCharge = $this->openSession($arguments)?->unpaidOrders()->pluck('orders.id')->all() ?? [];
+                $session = $this->openSession($arguments);
+
+                if ($session && app(OnlinePayments::class)->isAvailable()) {
+                    app(OnlinePayments::class)->checkSession($session);
+                }
+
+                $this->orderIdsToCharge = $session?->unpaidOrders()->pluck('orders.id')->all() ?? [];
 
                 $schema->fill(['guests' => $this->ordersToCharge()->pluck('table_guest_id')->unique()->values()->all()]);
             })
-            ->schema([
+            ->schema(fn (array $arguments): array => [
+                Text::make('Alguien de la mesa está pagando ahora con Mercado Pago. Preguntá antes de cobrar, para no cobrar dos veces.')
+                    ->color('danger')
+                    ->visible((bool) $this->openSession($arguments)?->onlineCheckouts()->active()->exists()),
                 CheckboxList::make('guests')
                     ->label('Qué cuentas se pagan')
                     ->options(fn (): array => $this->ordersToCharge()
@@ -133,7 +143,7 @@ class TablesBoard extends Page
                         ->all())
                     ->required()
                     ->live(),
-                ToggleButtons::make('method')->label('Medio de pago')->options(PaymentMethod::class)->inline()->required(),
+                ToggleButtons::make('method')->label('Medio de pago')->options(PaymentMethod::atTheCounter())->inline()->required(),
                 TextInput::make('tip')
                     ->label('Propina (opcional)')
                     ->helperText('En pesos, sin puntos ni centavos.')
@@ -159,7 +169,7 @@ class TablesBoard extends Page
                     $payment = $payments->record(
                         $session,
                         $this->ordersToCharge($data['guests'])->modelKeys(),
-                        $data['method'],
+                        PaymentMethod::from($data['method']),
                         $this->tipCents($data['tip']),
                         auth()->user(),
                     );
@@ -169,6 +179,7 @@ class TablesBoard extends Page
                     return;
                 }
 
+                app(OnlinePayments::class)->expireObsolete($session);
                 $isSettled = $session->unpaidOrders()->doesntExist();
 
                 Notification::make()
@@ -212,6 +223,7 @@ class TablesBoard extends Page
                     return;
                 }
 
+                app(OnlinePayments::class)->expireObsolete($session);
                 Notification::make()->success()->title("{$session->table->name()} cerrada.")->send();
             });
     }
@@ -239,7 +251,7 @@ class TablesBoard extends Page
         return DiningTable::query()
             ->where(fn ($query) => $query->where('is_active', true)->orWhereHas('openSession'))
             ->with(['openSession' => fn ($query) => $query
-                ->withCount(['guests', 'pendingOrders'])
+                ->withCount(['guests', 'pendingOrders', 'onlineCheckouts as active_checkouts_count' => fn ($query) => $query->active()])
                 ->withSum('billableOrders as consumption', 'total')
                 ->withSum('unpaidOrders as debt', 'total')])
             ->orderBy('number')

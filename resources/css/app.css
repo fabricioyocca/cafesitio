@@ -762,6 +762,13 @@ button { font: inherit; color: inherit; }
 .text-button { min-height: 2.75rem; padding: 0 .25rem; border: 0; background: none; text-decoration: underline; text-underline-offset: .3em; cursor: pointer; }
 .order-total { display: flex; justify-content: space-between; margin: 1.25rem 0 0; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .account { margin-top: 3rem; }
+#pagar { scroll-margin-top: 6rem; }
+.pay { margin-top: 3rem; }
+.pay__started { margin-bottom: 1.5rem; padding: 1rem 1.15rem; border: 1px solid var(--line-dark); border-radius: var(--radius); }
+.pay__started p { margin: 0; }
+.pay__amount { width: 100%; min-height: 3rem; margin-top: .75rem; padding: 0 .9rem; border: 1px solid rgba(9, 9, 9, .35); border-radius: var(--radius); background: none; font-size: 1rem; }
+.pay__submit { width: 100%; min-height: 3.5rem; margin-top: 1rem; font-size: .8rem; }
+.pay .options { margin: 1rem 0 1.75rem; }
 .account__order { margin: 1.25rem 0 0; color: var(--warm-text); font-size: .95rem; font-weight: 500; }
 
 /* ---------------------------------------------------------------------------

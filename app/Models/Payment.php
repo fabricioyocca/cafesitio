@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Money received for some orders of a table. It is never deleted: a mistake is
  * voided, which leaves its orders unpaid again.
  */
-#[Fillable(['table_session_id', 'business_date', 'method', 'amount', 'tip', 'received_by', 'voided_at', 'voided_by', 'void_reason'])]
+#[Fillable(['table_session_id', 'business_date', 'method', 'amount', 'tip', 'received_by', 'voided_at', 'voided_by', 'void_reason', 'online_checkout_id', 'external_id', 'review_note'])]
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
@@ -57,6 +57,14 @@ class Payment extends Model
     public function receivedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    /**
+     * Whether it was paid from the customer's phone.
+     */
+    public function isOnline(): bool
+    {
+        return $this->external_id !== null;
     }
 
     public function isVoided(): bool

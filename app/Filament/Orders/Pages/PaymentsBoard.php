@@ -66,7 +66,7 @@ class PaymentsBoard extends Page
                 if ($payments->void($payment, $data['reason'], auth()->user())) {
                     Notification::make()->success()->title('Cobro anulado.')->send();
                 } else {
-                    Notification::make()->warning()->title('No se puede anular: la mesa ya se cerró o el cobro ya estaba anulado.')->send();
+                    Notification::make()->warning()->title('No se puede anular: la mesa ya se cerró, el cobro ya estaba anulado o fue por Mercado Pago.')->send();
                 }
             });
     }

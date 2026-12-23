@@ -49,4 +49,22 @@ class TableGuest extends Model
     {
         return $this->hasMany(Order::class)->where('status', '!=', OrderStatus::Cancelled);
     }
+
+    /**
+     * Orders nobody paid yet.
+     *
+     * @return HasMany<Order, $this>
+     */
+    public function unpaidOrders(): HasMany
+    {
+        return $this->billableOrders()->whereNull('payment_id');
+    }
+
+    /**
+     * @return HasMany<OnlineCheckout, $this>
+     */
+    public function onlineCheckouts(): HasMany
+    {
+        return $this->hasMany(OnlineCheckout::class);
+    }
 }

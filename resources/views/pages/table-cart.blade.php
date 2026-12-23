@@ -1,6 +1,5 @@
 @extends('layouts.app')
 
-@use('App\Models\Order')
 @use('App\Support\CartLine')
 @use('App\Support\Money')
 
@@ -9,7 +8,6 @@
 
 @php
     $cartTotal = $lines->sum(fn (CartLine $line): int => $line->totalCents());
-    $accountTotal = $orders->reject->isPaid()->sum(fn (Order $order): int => Money::toCents($order->total));
     $maxQuantity = config('ordering.max_quantity');
 @endphp
 
@@ -61,7 +59,7 @@
                         <p class="order-page__hint">Pagás al final. Una vez enviado, los cambios se piden al personal.</p>
                     </form>
                 </section>
-            @elseif ($orders->isEmpty())
+            @elseif ($orders->isEmpty() && $tableDebt === 0)
                 <p class="empty-state">Todavía no elegiste nada.</p>
             @endif
 
@@ -74,10 +72,22 @@
                             <x-order-line :name="$item->name" :quantity="$item->quantity" :removed="$item->removed_ingredients" :extras="$item->extras" :note="$item->note" :total-cents="$item->totalCents()" />
                         @endforeach
                     @endforeach
-                    <p class="order-total"><span>Total a pagar</span> <strong>{{ Money::format($accountTotal) }}</strong></p>
-                    <p class="order-page__hint">{{ $accountTotal > 0 ? 'Cuando termines, pedile la cuenta al personal.' : 'Tu cuenta está paga. ¡Gracias!' }}</p>
+                    <p class="order-total"><span>Total a pagar</span> <strong>{{ Money::format($ownDebt) }}</strong></p>
+                    <p class="order-page__hint">{{ match (true) { $ownDebt === 0 => 'Tu cuenta está paga. ¡Gracias!', $canPayOnline => 'Cuando termines, pagá desde acá o pedile la cuenta al personal.', default => 'Cuando termines, pedile la cuenta al personal.' } }}</p>
                 </section>
             @endif
+
+            <div id="pagar">
+                @if (session('payment_notice'))
+                    <p class="notice notice--success" role="status">{{ session('payment_notice') }}</p>
+                @endif
+                @if (session('payment_error'))
+                    <p class="notice notice--error" role="alert">{{ session('payment_error') }}</p>
+                @endif
+                @if ($canPayOnline && $tableDebt > 0)
+                    <x-online-payment :table="$table" :own-debt="$ownDebt" :table-debt="$tableDebt" :active-checkout="$activeCheckout" />
+                @endif
+            </div>
         </div>
     </main>
 @endsection

@@ -1,0 +1,294 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\PaymentMethod;
+use App\Exceptions\MercadoPagoException;
+use App\Exceptions\OnlinePaymentException;
+use App\Models\OnlineCheckout;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\TableGuest;
+use App\Models\TableSession;
+use App\Support\Money;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * Payments made from the customer's phone. Nothing the browser says counts as a
+ * payment: it is always confirmed with the Mercado Pago API.
+ */
+class OnlinePayments
+{
+    private const SECONDS_BETWEEN_CHECKS = 4;
+
+    public function __construct(private MercadoPagoClient $mercadoPago) {}
+
+    public function isAvailable(): bool
+    {
+        return $this->mercadoPago->isConfigured();
+    }
+
+    /**
+     * Prepare the payment of the customer's account, or of the whole table. The total they
+     * saw is only compared with the real one: amounts never come from the browser.
+     *
+     * @throws OnlinePaymentException
+     */
+    public function start(TableGuest $guest, bool $wholeTable, int $tipCents, int $seenTotalCents): OnlineCheckout
+    {
+        if (! $this->isAvailable()) {
+            throw new OnlinePaymentException('El pago con Mercado Pago no está disponible. Pedile la cuenta al personal.');
+        }
+
+        // Something paid moments ago must not be charged again.
+        $this->checkSession($guest->session);
+
+        [$checkout, $replaced] = DB::transaction(fn (): array => $this->prepare($guest, $wholeTable, $tipCents, $seenTotalCents));
+
+        if ($replaced) {
+            $this->expire($replaced);
+        }
+
+        if ($checkout->payment_url) {
+            return $checkout;
+        }
+
+        try {
+            $preference = $this->mercadoPago->createPreference(
+                $checkout,
+                "Consumo {$guest->session->table->name()}",
+                $this->publicUrl('table.payment.show', ['table' => $guest->session->table->token]),
+                $this->publicUrl('mercadopago.webhook', ['source_news' => 'webhooks']),
+            );
+        } catch (MercadoPagoException $exception) {
+            $checkout->delete();
+            report($exception);
+
+            throw new OnlinePaymentException('Mercado Pago no respondió. Probá de nuevo en un momento o pedile la cuenta al personal.', previous: $exception);
+        }
+
+        $checkout->update(['preference_id' => $preference['id'], 'payment_url' => $preference['url']]);
+
+        return $checkout;
+    }
+
+    /**
+     * Ask Mercado Pago whether the attempt was paid. Returns false when it did not answer.
+     */
+    public function check(OnlineCheckout $checkout): bool
+    {
+        if (! Cache::add("online-checkout-check:{$checkout->id}", true, self::SECONDS_BETWEEN_CHECKS)) {
+            return true;
+        }
+
+        try {
+            $payments = $this->mercadoPago->paymentsFor($checkout->reference);
+        } catch (MercadoPagoException $exception) {
+            report($exception);
+
+            return false;
+        }
+
+        foreach ($payments as $payment) {
+            $this->apply($payment);
+        }
+
+        return true;
+    }
+
+    /**
+     * Confirm every recent attempt of the table.
+     */
+    public function checkSession(TableSession $session): void
+    {
+        foreach ($session->onlineCheckouts()->awaitingConfirmation()->get() as $checkout) {
+            $this->check($checkout);
+        }
+    }
+
+    /**
+     * Process a notification. Only the identifier is taken from it.
+     *
+     * @throws MercadoPagoException
+     */
+    public function checkPayment(string $paymentId): void
+    {
+        $payment = $this->mercadoPago->payment($paymentId);
+
+        if ($payment) {
+            $this->apply($payment);
+        }
+    }
+
+    /**
+     * Stop the attempts whose orders were paid some other way, or whose table was closed.
+     */
+    public function expireObsolete(TableSession $session): void
+    {
+        $unpaidIds = $session->is_open ? $session->unpaidOrders()->pluck('orders.id')->all() : [];
+
+        $session->onlineCheckouts()->active()->get()
+            ->filter(fn (OnlineCheckout $checkout): bool => array_diff($checkout->order_ids, $unpaidIds) !== [])
+            ->each($this->expire(...));
+    }
+
+    /**
+     * @return array{OnlineCheckout, ?OnlineCheckout} The attempt to pay, and the previous one it replaces.
+     *
+     * @throws OnlinePaymentException
+     */
+    private function prepare(TableGuest $guest, bool $wholeTable, int $tipCents, int $seenTotalCents): array
+    {
+        $session = TableSession::query()->lockForUpdate()->findOrFail($guest->table_session_id);
+
+        if (! $session->is_open) {
+            throw new OnlinePaymentException('La mesa ya está cerrada. Consultá al personal.');
+        }
+
+        $orders = ($wholeTable ? $session->unpaidOrders() : $guest->unpaidOrders())->orderBy('orders.id')->get();
+        $amountCents = $orders->sum(fn (Order $order): int => Money::toCents($order->total));
+
+        if ($orders->isEmpty() || $amountCents !== $seenTotalCents) {
+            throw new OnlinePaymentException('La cuenta cambió. Revisá el total y volvé a intentar.');
+        }
+
+        $orderIds = $orders->modelKeys();
+        $active = $session->onlineCheckouts()->active()->get();
+
+        if ($active->contains(fn (OnlineCheckout $checkout): bool => $checkout->table_guest_id !== $guest->id && $checkout->includesAnyOf($orderIds))) {
+            throw new OnlinePaymentException('Otra persona de la mesa está pagando esta cuenta en este momento. Probá en unos minutos.');
+        }
+
+        $previous = $active->firstWhere('table_guest_id', $guest->id);
+
+        if ($previous?->payment_url && $previous->order_ids === $orderIds && Money::toCents($previous->tip) === $tipCents) {
+            return [$previous, null];
+        }
+
+        $previous?->update(['expires_at' => now()]);
+
+        return [$session->onlineCheckouts()->create([
+            'reference' => (string) Str::uuid(),
+            'table_guest_id' => $guest->id,
+            'order_ids' => $orderIds,
+            'amount' => Money::fromCents($amountCents),
+            'tip' => Money::fromCents($tipCents),
+            'expires_at' => now()->addMinutes(config('ordering.checkout_minutes')),
+        ]), $previous];
+    }
+
+    /**
+     * Record a payment as Mercado Pago reports it. It can run any number of times.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function apply(array $data): void
+    {
+        $checkout = OnlineCheckout::query()->where('reference', (string) ($data['external_reference'] ?? ''))->first();
+
+        if (! $checkout || blank($data['id'] ?? null)) {
+            return;
+        }
+
+        match ($data['status'] ?? null) {
+            'approved' => $this->record($checkout, $data),
+            'refunded', 'charged_back' => $this->markAsReturned((string) $data['id'], $data['status']),
+            default => null,
+        };
+    }
+
+    /**
+     * The money is already in the account, so it is always recorded. When it does not match
+     * what the table owes, for example because somebody paid twice, the cashier is told.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function record(OnlineCheckout $checkout, array $data): void
+    {
+        DB::transaction(function () use ($checkout, $data): void {
+            $session = TableSession::query()->lockForUpdate()->findOrFail($checkout->table_session_id);
+
+            if (Payment::query()->where('external_id', (string) $data['id'])->exists()) {
+                return;
+            }
+
+            $paidCents = Money::toCents($data['transaction_amount'] ?? 0);
+            $isExpectedAmount = ($data['currency_id'] ?? null) === 'ARS' && $paidCents === $checkout->totalCents();
+            $orders = $isExpectedAmount
+                ? $session->unpaidOrders()->whereKey($checkout->order_ids)->lockForUpdate()->get()
+                : Order::query()->whereKey([])->get();
+            $extraCents = Money::toCents($checkout->amount) - $orders->sum(fn (Order $order): int => Money::toCents($order->total));
+
+            $payment = $session->payments()->create([
+                'business_date' => now(config('ordering.timezone'))->toDateString(),
+                'method' => PaymentMethod::MercadoPago,
+                'amount' => $isExpectedAmount ? $checkout->amount : Money::fromCents($paidCents),
+                'tip' => $isExpectedAmount ? $checkout->tip : 0,
+                'online_checkout_id' => $checkout->id,
+                'external_id' => (string) $data['id'],
+                'review_note' => match (true) {
+                    ! $isExpectedAmount => 'El importe no coincide con la cuenta. Revisalo en Mercado Pago.',
+                    $extraCents > 0 => 'Pagó '.Money::format($extraCents).' que ya estaban cobrados o cancelados. Devolvelos desde Mercado Pago.',
+                    default => null,
+                },
+            ]);
+
+            Order::query()->whereKey($orders->modelKeys())->update(['payment_id' => $payment->id]);
+
+            if ($payment->review_note) {
+                Log::warning('An online payment needs to be reviewed.', ['payment' => $payment->id]);
+            }
+        });
+    }
+
+    private function markAsReturned(string $externalId, string $status): void
+    {
+        DB::transaction(function () use ($externalId, $status): void {
+            $payment = Payment::query()->where('external_id', $externalId)->whereNull('voided_at')->lockForUpdate()->first();
+
+            if (! $payment) {
+                return;
+            }
+
+            $payment->orders()->update(['payment_id' => null]);
+            $payment->update([
+                'voided_at' => now(),
+                'void_reason' => $status === 'refunded' ? 'Devuelto en Mercado Pago' : 'El cliente desconoció el pago (contracargo)',
+            ]);
+        });
+    }
+
+    /**
+     * Best effort: if it fails and the customer pays anyway, the payment is flagged for review.
+     */
+    private function expire(OnlineCheckout $checkout): void
+    {
+        $checkout->update(['expires_at' => now()]);
+
+        if (! $checkout->preference_id) {
+            return;
+        }
+
+        try {
+            $this->mercadoPago->expirePreference($checkout->preference_id);
+        } catch (MercadoPagoException $exception) {
+            report($exception);
+        }
+    }
+
+    /**
+     * Mercado Pago only accepts public HTTPS addresses. Without one, customers go back by
+     * themselves and the payment is confirmed by asking the API.
+     *
+     * @param  array<string, string>  $parameters
+     */
+    private function publicUrl(string $route, array $parameters): ?string
+    {
+        $baseUrl = rtrim((string) config('app.url'), '/');
+
+        return str_starts_with($baseUrl, 'https://') ? $baseUrl.route($route, $parameters, absolute: false) : null;
+    }
+}

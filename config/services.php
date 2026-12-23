@@ -35,6 +35,11 @@ return [
         ],
     ],
 
+    'mercadopago' => [
+        'access_token' => env('MP_ACCESS_TOKEN'),
+        'webhook_secret' => env('MP_WEBHOOK_SECRET'),
+    ],
+
     'image_ai' => [
         'driver' => env('IMAGE_AI_DRIVER'),
         'api_key' => env('IMAGE_AI_API_KEY'),

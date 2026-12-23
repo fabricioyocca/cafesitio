@@ -6,7 +6,9 @@ use App\Http\Middleware\EnsureTableGuest;
 use App\Http\Requests\AddToCartRequest;
 use App\Models\DiningTable;
 use App\Models\Product;
+use App\Services\OnlinePayments;
 use App\Services\TableCart;
+use App\Support\Money;
 use App\Support\SiteContent;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +16,7 @@ use Illuminate\Http\Request;
 
 class TableCartController extends Controller
 {
-    public function __construct(private TableCart $cart) {}
+    public function __construct(private TableCart $cart, private OnlinePayments $payments) {}
 
     /**
      * Show what the customer is about to send and what they already ordered.
@@ -23,6 +25,10 @@ class TableCartController extends Controller
     {
         $guest = EnsureTableGuest::guest($request);
 
+        if ($this->payments->isAvailable()) {
+            $this->payments->checkSession($guest->session);
+        }
+
         return view('pages.table-cart', [
             'settings' => SiteContent::get()['settings'],
             'table' => $table,
@@ -30,6 +36,10 @@ class TableCartController extends Controller
             'hasUnavailableLines' => $this->cart->prune($guest),
             'lines' => $this->cart->lines($guest),
             'orders' => $guest->billableOrders()->with('items')->orderBy('id')->get(),
+            'canPayOnline' => $this->payments->isAvailable(),
+            'ownDebt' => Money::toCents($guest->unpaidOrders()->sum('total')),
+            'tableDebt' => Money::toCents($guest->session->unpaidOrders()->sum('total')),
+            'activeCheckout' => $guest->onlineCheckouts()->active()->whereNotNull('payment_url')->latest('id')->first(),
         ]);
     }
 

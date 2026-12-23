@@ -41,4 +41,15 @@ return [
 
     'max_cart_lines' => 20,
 
+    /*
+    | Pago con Mercado Pago desde el celular. Mientras un pago iniciado no vence,
+    | otra persona de la mesa no puede empezar a pagar los mismos pedidos.
+    */
+
+    'checkout_minutes' => 10,
+
+    'tip_percentages' => [10, 15],
+
+    'max_tip' => 1_000_000,
+
 ];

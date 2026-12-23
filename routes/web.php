@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\MercadoPagoWebhookController;
 use App\Http\Controllers\NewsletterSubscriptionController;
 use App\Http\Controllers\TableCartController;
 use App\Http\Controllers\TableGuestController;
 use App\Http\Controllers\TableMenuController;
 use App\Http\Controllers\TableOrderController;
+use App\Http\Controllers\TablePaymentController;
 use App\Http\Controllers\TableProductController;
 use App\Http\Middleware\EnsureTableGuest;
 use App\Http\Middleware\PrivateTablePage;
@@ -25,10 +27,16 @@ Route::prefix('/mesa/{table:token}')->name('table.')->middleware(PrivateTablePag
         Route::post('/producto/{product}', [TableCartController::class, 'store'])->name('cart.store');
         Route::get('/pedido', [TableCartController::class, 'show'])->name('cart');
         Route::post('/pedido', [TableOrderController::class, 'store'])->name('order.store');
+        Route::post('/pago', [TablePaymentController::class, 'store'])->middleware('throttle:30,1')->name('payment.store');
+        Route::get('/pago', [TablePaymentController::class, 'show'])->name('payment.show');
         Route::patch('/pedido/{line}', [TableCartController::class, 'update'])->name('cart.update');
         Route::delete('/pedido/{line}', [TableCartController::class, 'destroy'])->name('cart.destroy');
     });
 });
+
+Route::post('/mercadopago/avisos', MercadoPagoWebhookController::class)
+    ->middleware('throttle:300,1')
+    ->name('mercadopago.webhook');
 
 Route::post('/newsletter', [NewsletterSubscriptionController::class, 'store'])
     ->middleware('throttle:5,1')

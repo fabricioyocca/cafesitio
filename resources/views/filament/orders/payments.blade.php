@@ -20,8 +20,11 @@
                         <div>
                             <p class="payment__title">{{ $payment->session->table->name() }}@if ($payment->orders->isNotEmpty()) · {{ $payment->orders->pluck('guest')->unique('id')->pluck('name')->join(', ') }}@endif</p>
                             <p class="payment__meta">
-                                {{ $payment->created_at->timezone($timezone)->format('H:i') }} · {{ $payment->method->getLabel() }}@if ($payment->receivedBy) · Cobró {{ $payment->receivedBy->name }}@endif
+                                {{ $payment->created_at->timezone($timezone)->format('H:i') }} · {{ $payment->method->getLabel() }}@if ($payment->isOnline()) · Desde el celular · Operación {{ $payment->external_id }}@elseif ($payment->receivedBy) · Cobró {{ $payment->receivedBy->name }}@endif
                             </p>
+                            @if ($payment->review_note)
+                                <p class="payment__void"><strong>Revisar:</strong> {{ $payment->review_note }}</p>
+                            @endif
                             @if ($payment->isVoided())
                                 <p class="payment__void">Anulado: {{ $payment->void_reason }}</p>
                             @endif
@@ -31,7 +34,7 @@
                             @if ($payment->tipCents() > 0)
                                 <p class="payment__meta">Propina {{ Money::format($payment->tipCents()) }}</p>
                             @endif
-                            @if (! $payment->isVoided() && $payment->session->is_open)
+                            @if (! $payment->isVoided() && ! $payment->isOnline() && $payment->session->is_open)
                                 {{ ($this->voidPaymentAction)(['payment' => $payment->id]) }}
                             @endif
                         </div>

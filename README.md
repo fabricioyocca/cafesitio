@@ -93,6 +93,16 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 - **Cobros** muestra lo cobrado en el día por medio de pago, las propinas y las mesas cerradas sin cobrar.
 - Un cobro no se borra, se anula con un motivo, y solo mientras la mesa sigue abierta. Un pedido pagado no se puede cancelar sin anular antes su cobro.
 
+### Pago con Mercado Pago
+
+Desde *Mi pedido*, el cliente paga su cuenta o lo que falta de toda la mesa, con propina opcional, en la página de Mercado Pago (Checkout Pro). De los demás solo ve el total.
+
+- Un pago se registra únicamente después de confirmarlo con la API de Mercado Pago: importe, moneda y referencia. Lo que diga la dirección de vuelta no cuenta.
+- La confirmación llega por tres caminos, y repetirla no duplica el cobro: el aviso firmado (`POST /mercadopago/avisos`), la vuelta del cliente a su cuenta y `php artisan payments:check-online`, programado cada 5 minutos (necesita el scheduler de Laravel en marcha).
+- Un pago iniciado vence a los 10 minutos. Mientras tanto, otra persona no puede empezar a pagar los mismos pedidos y caja ve un aviso.
+- Si alguien paga algo que ya estaba cobrado, el cobro queda marcado con **Revisar** en **Cobros**. Las devoluciones se hacen desde Mercado Pago y el panel las refleja al recibir el aviso.
+- La vuelta automática y los avisos necesitan que `APP_URL` sea una dirección pública con `https`. En una computadora local, el cliente tiene que volver a *Mi pedido* por sí mismo, y el pago se confirma ahí.
+
 ### Imágenes con IA
 
 Los campos de imagen de productos, novedades, galería y secciones tienen el botón **Generar imagen con IA**. El flujo es:
@@ -120,6 +130,8 @@ Sin clave de API, el botón queda desactivado con un aviso y el comando termina 
 | `APP_LOCALE` | `es` | Idioma del sitio y del panel. |
 | `APP_FAKER_LOCALE` | `es_AR` | Idioma de los datos de prueba. |
 | `ORDERING_TIMEZONE` | `America/Argentina/Buenos_Aires` | Zona horaria del local. Define cuándo vuelve a empezar la numeración de los pedidos. |
+| `MP_ACCESS_TOKEN` | vacío | Access Token de Mercado Pago. Vacío oculta el pago desde el celular. |
+| `MP_WEBHOOK_SECRET` | vacío | Clave secreta de los Webhooks. Vacía, se rechazan todos los avisos. |
 | `IMAGE_AI_DRIVER` | vacío | `openai` para usar la API de imágenes de OpenAI; `fake` dibuja degradados sin conexión, para pruebas. Vacío desactiva la función. |
 | `IMAGE_AI_API_KEY` | vacío | Clave del servicio. Va solo en `.env`, nunca en el repositorio. |
 | `IMAGE_AI_MODEL` | `gpt-image-2.6-flare` | Modelo de imágenes. |
@@ -144,6 +156,7 @@ Los tests cubren:
 - La carta independiente, las mesas y sus QR.
 - Los pedidos desde la mesa: código, privacidad entre clientes, precios y numeración.
 - El panel de pedidos: permisos por rol, tablero de cocina, mesas, cobros y personal.
+- El pago con Mercado Pago: importes, firma de los avisos, pagos repetidos y devoluciones. No usan la red.
 - El SEO (sitemap y robots).
 - La generación con IA, simulada sin red.
 

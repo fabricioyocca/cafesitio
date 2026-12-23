@@ -77,6 +77,14 @@ class TableSession extends Model
     }
 
     /**
+     * @return HasMany<OnlineCheckout, $this>
+     */
+    public function onlineCheckouts(): HasMany
+    {
+        return $this->hasMany(OnlineCheckout::class);
+    }
+
+    /**
      * Orders the customers are still waiting for.
      *
      * @return HasManyThrough<Order, TableGuest, $this>
