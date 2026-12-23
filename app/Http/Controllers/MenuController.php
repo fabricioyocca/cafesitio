@@ -12,6 +12,6 @@ class MenuController extends Controller
      */
     public function __invoke(): View
     {
-        return view('pages.menu', [...SiteContent::get(), 'table' => null]);
+        return view('pages.menu', [...SiteContent::get(), 'table' => null, 'guest' => null, 'cartLines' => collect()]);
     }
 }

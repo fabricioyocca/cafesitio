@@ -4,6 +4,7 @@ import { initReveals } from './animations/reveal.js';
 import { initHeroWordmark } from './components/hero-wordmark.js';
 import { initLightbox } from './components/lightbox.js';
 import { initMenuFilter } from './components/menu-filter.js';
+import { initProductTotal, initSubmitOnce } from './components/order-forms.js';
 import { initSiteNav } from './components/site-nav.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -23,6 +24,16 @@ if (wordmark) {
 const menuFilters = document.querySelector('[data-menu-filters]');
 if (menuFilters) {
     initMenuFilter(menuFilters, { gsap, reduceMotion });
+}
+
+const productForm = document.querySelector('[data-product-form]');
+if (productForm) {
+    initProductTotal(productForm);
+}
+
+const singleSubmitForms = [...document.querySelectorAll('[data-submit-once]')];
+if (singleSubmitForms.length) {
+    initSubmitOnce(singleSubmitForms);
 }
 
 const gallery = document.querySelector('[data-gallery]');

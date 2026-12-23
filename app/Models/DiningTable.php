@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /**
@@ -40,6 +42,24 @@ class DiningTable extends Model
             'number' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * @return HasMany<TableSession, $this>
+     */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(TableSession::class);
+    }
+
+    /**
+     * The group of customers using the table right now.
+     *
+     * @return HasOne<TableSession, $this>
+     */
+    public function openSession(): HasOne
+    {
+        return $this->hasOne(TableSession::class)->where('is_open', true);
     }
 
     /**

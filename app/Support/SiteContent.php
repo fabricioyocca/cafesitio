@@ -74,6 +74,7 @@ class SiteContent
             ->sortBy(fn (Product $product) => $product->category?->sort_order ?? PHP_INT_MAX, SORT_NUMERIC)
             ->values()
             ->map(fn (Product $product): array => [
+                'id' => $product->id,
                 'name' => $product->name,
                 'description' => (string) $product->description,
                 'price' => (string) $product->price,

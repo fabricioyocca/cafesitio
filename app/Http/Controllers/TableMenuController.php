@@ -3,25 +3,27 @@
 namespace App\Http\Controllers;
 
 use App\Models\DiningTable;
+use App\Services\TableAccess;
+use App\Services\TableCart;
 use App\Support\SiteContent;
-use Illuminate\Http\Response;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 class TableMenuController extends Controller
 {
     /**
-     * Show the menu for the table identified by the scanned QR code. The token in
-     * the URL is kept away from search engines, shared caches and other sites.
+     * Show the menu for the table identified by the scanned QR code. Anyone can read
+     * it, but only customers who joined with the code can order.
      */
-    public function __invoke(DiningTable $table): Response
+    public function __invoke(Request $request, DiningTable $table, TableAccess $access, TableCart $cart): View
     {
-        abort_unless($table->is_active, 404);
+        $guest = $access->guest($request, $table);
 
-        return response()
-            ->view('pages.menu', [...SiteContent::get(), 'table' => $table])
-            ->withHeaders([
-                'X-Robots-Tag' => 'noindex, nofollow',
-                'Referrer-Policy' => 'same-origin',
-                'Cache-Control' => 'no-store, private',
-            ]);
+        return view('pages.menu', [
+            ...SiteContent::get(),
+            'table' => $table,
+            'guest' => $guest,
+            'cartLines' => $guest ? $cart->lines($guest) : collect(),
+        ]);
     }
 }

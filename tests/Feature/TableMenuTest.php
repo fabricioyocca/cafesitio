@@ -51,6 +51,5 @@ class TableMenuTest extends TestCase
         $response->assertHeader('Referrer-Policy', 'same-origin');
         $response->assertHeader('Cache-Control', 'no-store, private');
         $response->assertSee('<link rel="canonical" href="'.route('menu').'">', false);
-        $response->assertDontSee($table->token);
     }
 }

@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             SiteContentSeeder::class,
+            ProductOptionSeeder::class,
             DiningTableSeeder::class,
         ]);
     }

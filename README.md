@@ -42,7 +42,7 @@ Solo los usuarios con `is_admin` pueden entrar al panel; el resto recibe un erro
 | **Contenido › Galería** | Subir varias fotos a la vez, cambiar el orden arrastrando, editar descripciones y borrar fotos. |
 | **Carta › Productos** | Productos con precio, categoría, imagen, destacado y activo. El orden se cambia arrastrando. |
 | **Carta › Categorías** | Categorías de la carta, también ordenables. |
-| **Restaurante › Mesas y QR** | Mesas con número y sector. Cada una tiene su propio QR para ver, imprimir o regenerar. También se imprime el QR general de la carta. |
+| **Restaurante › Mesas y QR** | Mesas con número y sector. Cada una tiene su propio QR para ver, imprimir o regenerar. También se imprime el QR general de la carta. Desde acá se abre y se cierra cada mesa y se ve su código. |
 | **Comunidad › Newsletter** | Lista de suscriptores y botón **Exportar CSV**. |
 | **Configuración › Ajustes generales** | Logo, teléfono, WhatsApp (activa el botón «Reservar»), email, dirección, mapa, horarios y redes sociales. |
 
@@ -60,6 +60,17 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 - El QR de cada mesa abre `/mesa/{token}`. El token es aleatorio, así que no se puede llegar a una mesa cambiando un número en la dirección.
 - Al regenerar el QR de una mesa, el que estaba impreso deja de funcionar.
 - Los QR usan la dirección desde la que entrás al panel. Imprimí los definitivos entrando desde el dominio final con HTTPS.
+
+### Pedidos desde la mesa
+
+1. El personal abre la mesa en **Mesas y QR** y obtiene un código de 4 números.
+2. El cliente escanea el QR, ingresa su nombre y el código, personaliza los productos y envía el pedido.
+3. Al cerrar la mesa, el código y las cuentas abiertas con él dejan de funcionar.
+
+- Lo que se puede quitar y los extras de cada producto se cargan en **Carta › Productos**, sección *Personalización*.
+- Cada celular tiene su propia cuenta privada, identificada por una clave secreta en una cookie. En la base solo se guarda su hash.
+- Los precios se calculan siempre en el servidor. Cada pedido guarda una copia de lo pedido, así que cambiar la carta no altera los anteriores.
+- Los límites de intentos del código y de cantidades están en `config/ordering.php`.
 
 ### Imágenes con IA
 
@@ -87,6 +98,7 @@ Sin clave de API, el botón queda desactivado con un aviso y el comando termina 
 |---|---|---|
 | `APP_LOCALE` | `es` | Idioma del sitio y del panel. |
 | `APP_FAKER_LOCALE` | `es_AR` | Idioma de los datos de prueba. |
+| `ORDERING_TIMEZONE` | `America/Argentina/Buenos_Aires` | Zona horaria del local. Define cuándo vuelve a empezar la numeración de los pedidos. |
 | `IMAGE_AI_DRIVER` | vacío | `openai` para usar la API de imágenes de OpenAI; `fake` dibuja degradados sin conexión, para pruebas. Vacío desactiva la función. |
 | `IMAGE_AI_API_KEY` | vacío | Clave del servicio. Va solo en `.env`, nunca en el repositorio. |
 | `IMAGE_AI_MODEL` | `gpt-image-2.6-flare` | Modelo de imágenes. |
@@ -109,6 +121,7 @@ Los tests cubren:
 - El newsletter público.
 - La home con datos y sin datos.
 - La carta independiente, las mesas y sus QR.
+- Los pedidos desde la mesa: código, privacidad entre clientes, precios y numeración.
 - El SEO (sitemap y robots).
 - La generación con IA, simulada sin red.
 

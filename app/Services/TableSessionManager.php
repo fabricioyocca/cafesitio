@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\DiningTable;
+use App\Models\TableSession;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Opens and closes tables on behalf of the staff.
+ */
+class TableSessionManager
+{
+    /**
+     * Open the table, or return the session that is already open.
+     */
+    public function open(DiningTable $table, ?User $openedBy = null): TableSession
+    {
+        return DB::transaction(function () use ($table, $openedBy): TableSession {
+            DiningTable::query()->lockForUpdate()->findOrFail($table->id);
+
+            $session = $table->openSession()->first();
+
+            if ($session) {
+                return $session;
+            }
+
+            return $table->sessions()->create([
+                'opened_by' => $openedBy?->id,
+                'code' => $this->newCode(),
+            ]);
+        });
+    }
+
+    /**
+     * Replace the code and lift any block caused by failed attempts. Customers
+     * who already joined keep their access.
+     */
+    public function renewCode(TableSession $session): void
+    {
+        $session->update(['code' => $this->newCode(except: $session->code)]);
+    }
+
+    /**
+     * Close the table. The code and every tab opened with it stop working.
+     */
+    public function close(TableSession $session): void
+    {
+        $session->update(['is_open' => null, 'closed_at' => now()]);
+    }
+
+    private function newCode(?string $except = null): string
+    {
+        do {
+            $code = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+        } while ($code === $except);
+
+        return $code;
+    }
+}

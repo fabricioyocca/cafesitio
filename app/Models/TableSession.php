@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\OrderStatus;
+use Database\Factories\TableSessionFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+
+/**
+ * One occupation of a table, from the moment the staff opens it until they close it.
+ * Its code is what lets customers order, and it is useless once the session closes.
+ */
+#[Fillable(['opened_by', 'code', 'is_open', 'closed_at'])]
+class TableSession extends Model
+{
+    /** @use HasFactory<TableSessionFactory> */
+    use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_open' => 'boolean',
+            'closed_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<DiningTable, $this>
+     */
+    public function table(): BelongsTo
+    {
+        return $this->belongsTo(DiningTable::class, 'dining_table_id');
+    }
+
+    /**
+     * @return HasMany<TableGuest, $this>
+     */
+    public function guests(): HasMany
+    {
+        return $this->hasMany(TableGuest::class);
+    }
+
+    /**
+     * Orders that have to be paid.
+     *
+     * @return HasManyThrough<Order, TableGuest, $this>
+     */
+    public function billableOrders(): HasManyThrough
+    {
+        return $this->hasManyThrough(Order::class, TableGuest::class)->where('status', '!=', OrderStatus::Cancelled);
+    }
+}

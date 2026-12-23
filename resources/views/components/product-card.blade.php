@@ -1,6 +1,6 @@
-@props(['product', 'reveal' => true])
+@props(['product', 'reveal' => true, 'orderUrl' => null])
 
-<article class="product-card" data-category="{{ $product['category'] }}" @if ($reveal) data-reveal @endif>
+<article class="product-card" @if ($orderUrl) id="producto-{{ $product['id'] }}" @endif data-category="{{ $product['category'] }}" @if ($reveal) data-reveal @endif>
     <div class="product-card__media">
         @if ($product['image'])
             <x-picture :src="$product['image']" :srcset="$product['srcset'] ?? null" sizes="(max-width: 480px) 6.5rem, (max-width: 760px) 50vw, 25vw" :alt="$product['image_alt']" width="400" height="300" />
@@ -18,5 +18,8 @@
             <p class="product-card__price"><span class="sr-only">Precio: </span>$&nbsp;{{ number_format((float) $product['price'], 0, ',', '.') }}</p>
         </div>
         <p class="product-card__description">{{ $product['description'] }}</p>
+        @if ($orderUrl)
+            <a class="product-card__order" href="{{ $orderUrl }}">Agregar<span class="sr-only"> {{ $product['name'] }}</span></a>
+        @endif
     </div>
 </article>

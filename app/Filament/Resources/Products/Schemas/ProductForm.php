@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Schemas;
 
 use App\Filament\Forms\ImageUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -63,6 +64,30 @@ class ProductForm
                             ->maxLength(180),
                         Toggle::make('is_featured')->label('Destacado'),
                         Toggle::make('is_active')->label('Activo (visible en la carta)')->default(true),
+                    ]),
+                Section::make('Personalización')
+                    ->description('Lo que el cliente puede cambiar cuando pide desde la mesa. Además siempre puede escribir una aclaración.')
+                    ->columnSpanFull()
+                    ->columns(2)
+                    ->schema([
+                        Repeater::make('removableIngredients')
+                            ->label('Ingredientes que se pueden quitar')
+                            ->relationship()
+                            ->orderColumn('sort_order')
+                            ->defaultItems(0)
+                            ->addActionLabel('Agregar ingrediente')
+                            ->simple(TextInput::make('name')->label('Ingrediente')->placeholder('Tomate')->required()->maxLength(60)),
+                        Repeater::make('extras')
+                            ->label('Extras')
+                            ->relationship()
+                            ->orderColumn('sort_order')
+                            ->defaultItems(0)
+                            ->addActionLabel('Agregar extra')
+                            ->columns(2)
+                            ->schema([
+                                TextInput::make('name')->label('Extra')->placeholder('Extra jamón')->required()->maxLength(60),
+                                TextInput::make('price')->label('Precio')->required()->numeric()->minValue(0)->step('0.01')->default(0)->prefix('$'),
+                            ]),
                     ]),
             ]);
     }

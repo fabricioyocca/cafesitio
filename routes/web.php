@@ -3,14 +3,32 @@
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\NewsletterSubscriptionController;
+use App\Http\Controllers\TableCartController;
+use App\Http\Controllers\TableGuestController;
 use App\Http\Controllers\TableMenuController;
+use App\Http\Controllers\TableOrderController;
+use App\Http\Controllers\TableProductController;
+use App\Http\Middleware\EnsureTableGuest;
+use App\Http\Middleware\PrivateTablePage;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 
 Route::get('/carta', MenuController::class)->name('menu');
 
-Route::get('/mesa/{table:token}', TableMenuController::class)->name('table.menu');
+Route::prefix('/mesa/{table:token}')->name('table.')->middleware(PrivateTablePage::class)->group(function (): void {
+    Route::get('/', TableMenuController::class)->name('menu');
+    Route::post('/ingresar', [TableGuestController::class, 'store'])->name('join');
+
+    Route::middleware(EnsureTableGuest::class)->group(function (): void {
+        Route::get('/producto/{product}', [TableProductController::class, 'show'])->name('product');
+        Route::post('/producto/{product}', [TableCartController::class, 'store'])->name('cart.store');
+        Route::get('/pedido', [TableCartController::class, 'show'])->name('cart');
+        Route::post('/pedido', [TableOrderController::class, 'store'])->name('order.store');
+        Route::patch('/pedido/{line}', [TableCartController::class, 'update'])->name('cart.update');
+        Route::delete('/pedido/{line}', [TableCartController::class, 'destroy'])->name('cart.destroy');
+    });
+});
 
 Route::post('/newsletter', [NewsletterSubscriptionController::class, 'store'])
     ->middleware('throttle:5,1')

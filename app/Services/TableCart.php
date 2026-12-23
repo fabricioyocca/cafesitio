@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use App\Models\TableGuest;
+use App\Support\CartLine;
+use Closure;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * What a customer has chosen but not sent yet. Only identifiers are stored:
+ * names and prices always come from the current menu.
+ */
+class TableCart
+{
+    /**
+     * Lines that can still be ordered. A line is left out when its product or any
+     * of its options is gone, so nobody receives an ingredient they asked to remove.
+     *
+     * @return Collection<int, CartLine>
+     */
+    public function lines(TableGuest $guest): Collection
+    {
+        $entries = collect($guest->cart ?? []);
+
+        $products = Product::query()
+            ->active()
+            ->with('options')
+            ->findMany($entries->pluck('product_id')->unique())
+            ->keyBy('id');
+
+        return $entries
+            ->map(function (array $entry) use ($products): ?CartLine {
+                $product = $products->get($entry['product_id']);
+                $options = $product?->options->whereIn('id', $entry['option_ids'])->values();
+
+                if (! $product || $options->count() !== count($entry['option_ids'])) {
+                    return null;
+                }
+
+                return new CartLine($entry['key'], $product, $options, $entry['quantity'], $entry['note']);
+            })
+            ->filter()
+            ->values();
+    }
+
+    /**
+     * Drop the lines that can no longer be ordered and tell whether there were any.
+     */
+    public function prune(TableGuest $guest): bool
+    {
+        $validKeys = $this->lines($guest)->pluck('key');
+
+        if ($validKeys->count() === count($guest->cart ?? [])) {
+            return false;
+        }
+
+        $this->change($guest, fn (Collection $entries): Collection => $entries->whereIn('key', $validKeys));
+
+        return true;
+    }
+
+    /**
+     * @param  list<int>  $optionIds
+     *
+     * @throws ValidationException
+     */
+    public function add(TableGuest $guest, Product $product, int $quantity, array $optionIds, ?string $note): void
+    {
+        $this->change($guest, function (Collection $entries) use ($product, $quantity, $optionIds, $note): Collection {
+            if ($entries->count() >= config('ordering.max_cart_lines')) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'Tu pedido ya tiene muchos productos. Envialo y después seguí con otro.',
+                ]);
+            }
+
+            return $entries->push([
+                'key' => Str::random(12),
+                'product_id' => $product->id,
+                'quantity' => $quantity,
+                'option_ids' => $optionIds,
+                'note' => $note,
+            ]);
+        });
+    }
+
+    public function updateQuantity(TableGuest $guest, string $key, int $quantity): void
+    {
+        $this->change($guest, fn (Collection $entries): Collection => $entries->map(
+            fn (array $entry): array => $entry['key'] === $key ? [...$entry, 'quantity' => $quantity] : $entry,
+        ));
+    }
+
+    public function remove(TableGuest $guest, string $key): void
+    {
+        $this->change($guest, fn (Collection $entries): Collection => $entries->where('key', '!=', $key));
+    }
+
+    /**
+     * Apply a change to the latest stored cart, so two quick taps do not overwrite each other.
+     *
+     * @param  Closure(Collection<int, array<string, mixed>>): Collection<int, array<string, mixed>>  $change
+     */
+    private function change(TableGuest $guest, Closure $change): void
+    {
+        DB::transaction(function () use ($guest, $change): void {
+            $current = TableGuest::query()->lockForUpdate()->findOrFail($guest->id);
+            $guest->update(['cart' => $change(collect($current->cart ?? []))->values()->all()]);
+        });
+    }
+}
