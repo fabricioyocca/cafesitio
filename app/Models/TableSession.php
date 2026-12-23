@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * One occupation of a table, from the moment the staff opens it until they close it.
  * Its code is what lets customers order, and it is useless once the session closes.
  */
-#[Fillable(['opened_by', 'code', 'is_open', 'closed_at'])]
+#[Fillable(['opened_by', 'code', 'is_open', 'closed_at', 'closed_by'])]
 class TableSession extends Model
 {
     /** @use HasFactory<TableSessionFactory> */
@@ -56,5 +56,15 @@ class TableSession extends Model
     public function billableOrders(): HasManyThrough
     {
         return $this->hasManyThrough(Order::class, TableGuest::class)->where('status', '!=', OrderStatus::Cancelled);
+    }
+
+    /**
+     * Orders the customers are still waiting for.
+     *
+     * @return HasManyThrough<Order, TableGuest, $this>
+     */
+    public function pendingOrders(): HasManyThrough
+    {
+        return $this->hasManyThrough(Order::class, TableGuest::class)->whereIn('status', OrderStatus::active());
     }
 }

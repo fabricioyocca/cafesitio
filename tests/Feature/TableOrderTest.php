@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\ProductOption;
 use App\Models\TableGuest;
 use App\Models\TableSession;
+use App\Models\User;
 use App\Services\TableCart;
 use App\Services\TableSessionManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -150,7 +151,7 @@ class TableOrderTest extends TestCase
         $table = $guest->session->table;
         $sessions = app(TableSessionManager::class);
 
-        $sessions->close($guest->session);
+        $sessions->close($guest->session, User::factory()->admin()->create());
         $this->assertRequiresJoining($table);
 
         $sessions->open($table);

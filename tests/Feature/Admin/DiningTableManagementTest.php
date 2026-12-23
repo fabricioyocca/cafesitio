@@ -8,6 +8,7 @@ use App\Models\TableSession;
 use App\Models\User;
 use App\Services\QrCodeGenerator;
 use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 
@@ -69,6 +70,16 @@ class DiningTableManagementTest extends AdminTestCase
         Livewire::test(ManageDiningTables::class)
             ->mountAction(TestAction::make('viewQr')->table($closedTable))
             ->assertMountedActionModalSee('Mesa cerrada.');
+    }
+
+    public function test_table_with_history_cannot_be_deleted(): void
+    {
+        $used = TableSession::factory()->closed()->create()->table;
+        $unused = DiningTable::factory()->create();
+
+        Livewire::test(ManageDiningTables::class)
+            ->assertActionHidden(TestAction::make(DeleteAction::class)->table($used))
+            ->assertActionVisible(TestAction::make(DeleteAction::class)->table($unused));
     }
 
     public function test_print_page_includes_the_qr_of_every_active_table(): void

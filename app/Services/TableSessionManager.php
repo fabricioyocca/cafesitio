@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\DiningTable;
 use App\Models\TableSession;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Opens and closes tables on behalf of the staff.
@@ -43,11 +45,19 @@ class TableSessionManager
     }
 
     /**
-     * Close the table. The code and every tab opened with it stop working.
+     * Close the table. The code and every tab opened with it stop working. The
+     * permission is checked with the session locked, so an order cannot slip in.
+     *
+     * @throws AuthorizationException
      */
-    public function close(TableSession $session): void
+    public function close(TableSession $session, User $closedBy): void
     {
-        $session->update(['is_open' => null, 'closed_at' => now()]);
+        DB::transaction(function () use ($session, $closedBy): void {
+            TableSession::query()->lockForUpdate()->findOrFail($session->id);
+            Gate::forUser($closedBy)->authorize('close', $session);
+
+            $session->update(['is_open' => null, 'closed_at' => now(), 'closed_by' => $closedBy->id]);
+        });
     }
 
     private function newCode(?string $except = null): string

@@ -5,9 +5,6 @@ namespace App\Filament\Resources\DiningTables;
 use App\Filament\Resources\DiningTables\Pages\ManageDiningTables;
 use App\Models\DiningTable;
 use App\Services\QrCodeGenerator;
-use App\Services\TableAccess;
-use App\Services\TableSessionManager;
-use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -15,7 +12,6 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -81,47 +77,12 @@ class DiningTableResource extends Resource
             ->columns([
                 TextColumn::make('number')->label('Mesa')->sortable()->searchable(),
                 TextColumn::make('sector')->label('Sector')->badge()->sortable(),
-                TextColumn::make('openSession.code')
-                    ->label('Código')
-                    ->placeholder('Cerrada')
-                    ->badge()
-                    ->copyable()
-                    ->color(fn (DiningTable $record, TableAccess $access): string => $access->isBlocked($record) ? 'danger' : 'success')
-                    ->description(fn (DiningTable $record, TableAccess $access): ?string => $access->isBlocked($record)
-                        ? 'Bloqueada por intentos fallidos. Generá un código nuevo.'
-                        : null),
                 ToggleColumn::make('is_active')->label('Activa'),
             ])
             ->filters([
                 SelectFilter::make('sector')->label('Sector')->options(fn (): array => self::sectors()),
             ])
             ->recordActions([
-                Action::make('openTable')
-                    ->label('Abrir mesa')
-                    ->icon(Heroicon::OutlinedLockOpen)
-                    ->visible(fn (DiningTable $record): bool => $record->is_active && ! $record->openSession)
-                    ->action(function (DiningTable $record, TableSessionManager $sessions): void {
-                        $session = $sessions->open($record, auth()->user());
-
-                        Notification::make()
-                            ->success()
-                            ->title("{$record->name()} abierta. Código: {$session->code}")
-                            ->body('Dáselo a los clientes para que puedan pedir.')
-                            ->persistent()
-                            ->send();
-                    }),
-                Action::make('closeTable')
-                    ->label('Cerrar mesa')
-                    ->icon(Heroicon::OutlinedLockClosed)
-                    ->color('danger')
-                    ->visible(fn (DiningTable $record): bool => $record->openSession !== null)
-                    ->requiresConfirmation()
-                    ->modalHeading(fn (DiningTable $record): string => "Cerrar {$record->name()}")
-                    ->modalDescription(fn (DiningTable $record): string => 'Consumo de la mesa: '
-                        .Money::format(Money::toCents($record->openSession?->billableOrders()->sum('total')))
-                        .'. Al cerrarla, el código deja de servir y los clientes ya no pueden pedir.')
-                    ->action(fn (DiningTable $record, TableSessionManager $sessions) => $record->openSession && $sessions->close($record->openSession))
-                    ->successNotificationTitle('Mesa cerrada.'),
                 Action::make('viewQr')
                     ->label('Ver QR')
                     ->icon(Heroicon::OutlinedQrCode)
@@ -133,12 +94,6 @@ class DiningTableResource extends Resource
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Cerrar'),
                 ActionGroup::make([
-                    Action::make('renewCode')
-                        ->label('Generar código nuevo')
-                        ->icon(Heroicon::OutlinedKey)
-                        ->visible(fn (DiningTable $record): bool => $record->openSession !== null)
-                        ->action(fn (DiningTable $record, TableSessionManager $sessions) => $record->openSession && $sessions->renewCode($record->openSession))
-                        ->successNotificationTitle('Código nuevo generado. Los que ya entraron siguen conectados.'),
                     Action::make('printQr')
                         ->label('Imprimir QR')
                         ->icon(Heroicon::OutlinedPrinter)

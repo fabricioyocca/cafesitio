@@ -31,5 +31,6 @@ class SeoRoutesTest extends TestCase
 
         $response->assertSee('Sitemap: '.route('sitemap'));
         $response->assertSee('Disallow: /admin');
+        $response->assertSee('Disallow: /pedidos');
     }
 }

@@ -31,6 +31,12 @@ return [
         'block_minutes' => 15,
     ],
 
+    /*
+    | Minutos desde que entró un pedido hasta que la pantalla de cocina lo marca como demorado.
+    */
+
+    'late_after_minutes' => 15,
+
     'max_quantity' => 10,
 
     'max_cart_lines' => 20,

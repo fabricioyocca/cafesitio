@@ -1,0 +1,85 @@
+/* Panel /pedidos: pantalla de cocina y mesas. Se suma a los estilos de Filament. */
+:root {
+    --op-card: #fff;
+    --op-column: #ece9e4;
+    --op-ink: #1c1917;
+    --op-muted: #57534e;
+    --op-line: #d6d3d1;
+    --op-button: #1c1917;
+    --op-button-text: #fff;
+    --op-without: #b91c1c;
+    --op-with: #166534;
+    --op-note: #fef3c7;
+    --op-late: #b45309;
+}
+.dark {
+    --op-card: #1c1917;
+    --op-column: #292524;
+    --op-ink: #fafaf9;
+    --op-muted: #c4bfba;
+    --op-line: #44403c;
+    --op-button: #fafaf9;
+    --op-button-text: #1c1917;
+    --op-without: #fca5a5;
+    --op-with: #86efac;
+    --op-note: #451a03;
+    --op-late: #fbbf24;
+}
+
+.board, .tables, .accounts { color: var(--op-ink); }
+.board .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.board__sound { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+.board__sound-button { min-height: 2.75rem; padding: 0 1.1rem; border: 1px solid var(--op-line); border-radius: .5rem; background: var(--op-card); cursor: pointer; }
+.board__sound-button[aria-pressed='true'] { border-color: var(--op-with); color: var(--op-with); }
+.board__columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 1rem; }
+.board__column { display: grid; gap: .75rem; padding: .75rem; border-radius: .75rem; background: var(--op-column); }
+.board__title { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: 1.25rem; font-weight: 600; }
+.board__count { min-width: 2rem; padding: .1rem .5rem; border-radius: 999px; background: var(--op-button); color: var(--op-button-text); font-size: 1rem; text-align: center; }
+.board__empty { margin: 0; color: var(--op-muted); }
+
+.ticket { padding: 1rem; border: 2px solid transparent; border-radius: .6rem; background: var(--op-card); }
+.ticket--late { border-color: var(--op-late); }
+.ticket__header { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--op-line); }
+.ticket__table { margin: 0; font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
+.ticket__meta, .ticket__time { margin: .2rem 0 0; color: var(--op-muted); overflow-wrap: anywhere; }
+.ticket__side { flex: none; text-align: right; }
+.ticket__number { margin: 0; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ticket--late .ticket__time { color: var(--op-late); font-weight: 600; }
+.ticket__items { margin: 0; padding: 0; list-style: none; }
+.ticket__item { padding: .75rem 0; border-bottom: 1px solid var(--op-line); }
+.ticket__product { margin: 0; font-size: 1.2rem; line-height: 1.3; }
+.ticket__change { margin: .25rem 0 0 1.75rem; font-size: 1.1rem; font-weight: 700; }
+.ticket__change--without { color: var(--op-without); }
+.ticket__change--with { color: var(--op-with); }
+.ticket__note { margin: .4rem 0 0 1.75rem; padding: .4rem .6rem; border-radius: .35rem; background: var(--op-note); overflow-wrap: anywhere; }
+.ticket__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding-top: .9rem; }
+.ticket__actions:empty { display: none; }
+.ticket__button { flex: 1 1 100%; min-height: 3.5rem; border-radius: .5rem; background: var(--op-button); color: var(--op-button-text); font-size: 1.15rem; font-weight: 600; cursor: pointer; }
+.ticket__link { min-height: 2.75rem; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
+.ticket__button:disabled, .ticket__link:disabled { opacity: .5; }
+
+.tables { display: grid; gap: 2rem; }
+.tables__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; margin-top: .75rem; }
+.table-card { display: flex; flex-direction: column; gap: .75rem; padding: 1rem; border: 1px solid var(--op-line); border-radius: .75rem; background: var(--op-card); }
+.table-card--open { border-color: var(--op-with); }
+.table-card__header { display: flex; align-items: baseline; justify-content: space-between; }
+.table-card__name { margin: 0; font-size: 1.4rem; font-weight: 700; }
+.table-card__state { margin: 0; color: var(--op-muted); }
+.table-card--open .table-card__state { color: var(--op-with); font-weight: 600; }
+.table-card__code { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
+.table-card__code strong { font-size: 2rem; line-height: 1; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.table-card__warning { margin: 0; color: var(--op-without); font-weight: 600; }
+.table-card__facts { display: grid; gap: .25rem; margin: 0; }
+.table-card__facts div { display: flex; justify-content: space-between; }
+.table-card__facts dt { color: var(--op-muted); }
+.table-card__facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.table-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: auto; }
+
+.accounts { display: grid; gap: 1.5rem; }
+.accounts__name { display: flex; justify-content: space-between; margin: 0 0 .4rem; padding-bottom: .4rem; border-bottom: 1px solid var(--op-line); font-size: 1.1rem; font-weight: 600; }
+.accounts__items { margin: 0; padding: 0; list-style: none; }
+.accounts__items li { display: flex; justify-content: space-between; gap: 1rem; padding: .2rem 0; }
+
+@media (max-width: 900px) {
+    .board__columns { grid-template-columns: 1fr; }
+}

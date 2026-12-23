@@ -42,7 +42,7 @@ Route::get('/sitemap.xml', function () {
 
 Route::get('/robots.txt', function () {
     $lines = app()->isProduction()
-        ? ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Sitemap: '.route('sitemap')]
+        ? ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /pedidos', 'Sitemap: '.route('sitemap')]
         : ['User-agent: *', 'Disallow: /'];
 
     return response(implode("\n", $lines)."\n")->header('Content-Type', 'text/plain');

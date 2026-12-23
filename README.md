@@ -31,7 +31,7 @@ php artisan make:admin-user
 
 El comando pide en la consola el email, el nombre y la contraseña (mínimo 12 caracteres, con letras y números).
 No hay credenciales escritas en el código. Si el email ya existe, el comando le da permisos de administrador a ese usuario.
-Solo los usuarios con `is_admin` pueden entrar al panel; el resto recibe un error 403.
+Solo los usuarios con `is_admin` pueden entrar a `/admin`; el resto recibe un error 403.
 
 ## Uso del panel (`/admin`)
 
@@ -42,7 +42,8 @@ Solo los usuarios con `is_admin` pueden entrar al panel; el resto recibe un erro
 | **Contenido › Galería** | Subir varias fotos a la vez, cambiar el orden arrastrando, editar descripciones y borrar fotos. |
 | **Carta › Productos** | Productos con precio, categoría, imagen, destacado y activo. El orden se cambia arrastrando. |
 | **Carta › Categorías** | Categorías de la carta, también ordenables. |
-| **Restaurante › Mesas y QR** | Mesas con número y sector. Cada una tiene su propio QR para ver, imprimir o regenerar. También se imprime el QR general de la carta. Desde acá se abre y se cierra cada mesa y se ve su código. |
+| **Restaurante › Mesas y QR** | Mesas con número y sector. Cada una tiene su propio QR para ver, imprimir o regenerar. También se imprime el QR general de la carta. |
+| **Restaurante › Personal** | Usuarios del panel de pedidos y su rol. Los administradores no aparecen: se crean solo con el comando. |
 | **Comunidad › Newsletter** | Lista de suscriptores y botón **Exportar CSV**. |
 | **Configuración › Ajustes generales** | Logo, teléfono, WhatsApp (activa el botón «Reservar»), email, dirección, mapa, horarios y redes sociales. |
 
@@ -63,7 +64,7 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 
 ### Pedidos desde la mesa
 
-1. El personal abre la mesa en **Mesas y QR** y obtiene un código de 4 números.
+1. El personal abre la mesa en `/pedidos`, sección **Mesas**, y obtiene un código de 4 números.
 2. El cliente escanea el QR, ingresa su nombre y el código, personaliza los productos y envía el pedido.
 3. Al cerrar la mesa, el código y las cuentas abiertas con él dejan de funcionar.
 
@@ -71,6 +72,19 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 - Cada celular tiene su propia cuenta privada, identificada por una clave secreta en una cookie. En la base solo se guarda su hash.
 - Los precios se calculan siempre en el servidor. Cada pedido guarda una copia de lo pedido, así que cambiar la carta no altera los anteriores.
 - Los límites de intentos del código y de cantidades están en `config/ordering.php`.
+
+### Panel de pedidos (`/pedidos`)
+
+| Rol | Qué puede hacer |
+|---|---|
+| **Cocina** | Ver los pedidos y pasarlos de *Nuevos* a *En preparación* y *Listos*, o volver un paso atrás. |
+| **Mozo** | Abrir mesas, ver y renovar códigos, ver las cuentas, marcar como entregado y cancelar lo que la cocina no empezó. Cierra solo mesas sin consumo. |
+| **Caja** | Lo mismo que el mozo, y además cancela cualquier pedido sin entregar y cierra mesas con consumo. |
+
+- Los administradores pueden hacer todo.
+- La pantalla se actualiza cada 5 segundos. El sonido se activa con un botón en cada dispositivo: a la cocina le avisa de los pedidos nuevos, y a mozo y caja de los que están listos.
+- Los pedidos se marcan como demorados a los 15 minutos (`late_after_minutes` en `config/ordering.php`).
+- Queda registrado quién hizo el último cambio de cada pedido, y quién abrió y cerró cada mesa.
 
 ### Imágenes con IA
 
@@ -122,6 +136,7 @@ Los tests cubren:
 - La home con datos y sin datos.
 - La carta independiente, las mesas y sus QR.
 - Los pedidos desde la mesa: código, privacidad entre clientes, precios y numeración.
+- El panel de pedidos: permisos por rol, tablero de cocina, mesas y personal.
 - El SEO (sitemap y robots).
 - La generación con IA, simulada sin red.
 

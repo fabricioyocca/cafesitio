@@ -43,6 +43,11 @@ class AdminPanelProvider extends PanelProvider
             ->font('Instrument Sans')
             ->navigationGroups(['Contenido', 'Carta', 'Restaurante', 'Comunidad', 'Configuración'])
             ->navigationItems([
+                NavigationItem::make('Panel de pedidos')
+                    ->url(fn (): string => route('filament.pedidos.pages.orders-board'))
+                    ->icon(Heroicon::OutlinedFire)
+                    ->group('Restaurante')
+                    ->sort(1),
                 NavigationItem::make('Ver el sitio')
                     ->url(fn (): string => route('home'), shouldOpenInNewTab: true)
                     ->icon(Heroicon::OutlinedArrowTopRightOnSquare)

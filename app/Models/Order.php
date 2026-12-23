@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['table_guest_id', 'business_date', 'number', 'status', 'total'])]
+#[Fillable(['table_guest_id', 'business_date', 'number', 'status', 'total', 'status_changed_at', 'status_changed_by'])]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -31,6 +31,7 @@ class Order extends Model
             'number' => 'integer',
             'status' => OrderStatus::class,
             'total' => 'decimal:2',
+            'status_changed_at' => 'datetime',
         ];
     }
 
