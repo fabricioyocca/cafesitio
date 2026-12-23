@@ -1,7 +1,7 @@
 @use('App\Support\Money')
 
 <x-filament-panels::page>
-    <div class="payments" wire:poll.15s>
+    <div class="payments" wire:poll.5s.keep-alive="checkForPayments">
         <label class="payments__date">Día <input type="date" wire:model.live="date"></label>
 
         <dl class="payments__totals">
@@ -34,6 +34,7 @@
                             @if ($payment->tipCents() > 0)
                                 <p class="payment__meta">Propina {{ Money::format($payment->tipCents()) }}</p>
                             @endif
+                            <a class="payment__ticket" href="{{ route('filament.pedidos.payments.ticket', $payment) }}" target="_blank" rel="noopener">Ver ticket</a>
                             @if (! $payment->isVoided() && ! $payment->isOnline() && $payment->session->is_open)
                                 {{ ($this->voidPaymentAction)(['payment' => $payment->id]) }}
                             @endif

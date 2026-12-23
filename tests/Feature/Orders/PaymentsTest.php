@@ -11,6 +11,7 @@ use App\Filament\Orders\Pages\PaymentsBoard;
 use App\Filament\Orders\Pages\TablesBoard;
 use App\Models\DiningTable;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\TableGuest;
 use App\Models\TableSession;
@@ -234,6 +235,42 @@ class PaymentsTest extends TestCase
         Payment::factory()->create(['amount' => 10000]);
 
         $this->get('/pedidos/cobros?fecha=cualquiera')->assertOk()->assertSee("$\u{00A0}10.000");
+    }
+
+    public function test_ticket_shows_what_was_paid_and_the_total(): void
+    {
+        $this->actingAsStaff(StaffRole::Cashier);
+        $payment = Payment::factory()->create(['amount' => 7000, 'tip' => 700]);
+        $order = $this->order($payment->session, 7000);
+        $order->update(['payment_id' => $payment->id]);
+        OrderItem::factory()->for($order)->create(['name' => 'Milanesa', 'quantity' => 2, 'unit_price' => 3500]);
+
+        $this->get(route('filament.pedidos.payments.ticket', $payment))
+            ->assertOk()
+            ->assertSee('logo-ink.png')
+            ->assertSeeInOrder([$payment->session->table->name(), '2 × Milanesa', 'Propina', "$\u{00A0}700", 'Total', "$\u{00A0}7.700", 'Efectivo', 'no válido como factura'])
+            ->assertDontSee('ANULADO');
+    }
+
+    public function test_ticket_of_a_voided_payment_says_so(): void
+    {
+        $this->actingAsStaff(StaffRole::Cashier);
+
+        $this->get(route('filament.pedidos.payments.ticket', Payment::factory()->voided()->create()))->assertSee('ANULADO');
+    }
+
+    #[TestWith([StaffRole::Waiter])]
+    #[TestWith([StaffRole::Kitchen])]
+    public function test_only_the_cashier_opens_tickets(StaffRole $role): void
+    {
+        $this->actingAsStaff($role);
+
+        $this->get(route('filament.pedidos.payments.ticket', Payment::factory()->create()))->assertForbidden();
+    }
+
+    public function test_visitors_cannot_open_tickets(): void
+    {
+        $this->get(route('filament.pedidos.payments.ticket', Payment::factory()->create()))->assertRedirect('/pedidos/login');
     }
 
     public function test_customer_sees_which_orders_are_paid_and_owes_only_the_rest(): void

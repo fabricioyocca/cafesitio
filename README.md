@@ -91,6 +91,7 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 - En **Mesas**, *Cobrar* permite elegir qué cuentas se pagan, el medio de pago y la propina. Se cobran solo los pedidos que se ven en ese momento: si entra otro, queda como deuda.
 - Una mesa sin deuda aparece como *Pagada*. Para cerrar una con deuda hay que escribir el motivo.
 - **Cobros** muestra lo cobrado en el día por medio de pago, las propinas y las mesas cerradas sin cobrar.
+- Cada cobro tiene su **ticket** con el logo, el detalle y el total, pensado para papel de 80 mm. Es un comprobante interno, no una factura.
 - Un cobro no se borra, se anula con un motivo, y solo mientras la mesa sigue abierta. Un pedido pagado no se puede cancelar sin anular antes su cobro.
 
 ### Pago con Mercado Pago
@@ -98,7 +99,8 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 Desde *Mi pedido*, el cliente paga su cuenta o lo que falta de toda la mesa, con propina opcional, en la página de Mercado Pago (Checkout Pro). De los demás solo ve el total.
 
 - Un pago se registra únicamente después de confirmarlo con la API de Mercado Pago: importe, moneda y referencia. Lo que diga la dirección de vuelta no cuenta.
-- La confirmación llega por tres caminos, y repetirla no duplica el cobro: el aviso firmado (`POST /mercadopago/avisos`), la vuelta del cliente a su cuenta y `php artisan payments:check-online`, programado cada 5 minutos (necesita el scheduler de Laravel en marcha).
+- **Mesas** y **Cobros** consultan a Mercado Pago cada 5 segundos mientras alguien está pagando, y avisan en pantalla cuando entra el pago.
+- Además, la confirmación llega por otros tres caminos, y repetirla no duplica el cobro: el aviso firmado (`POST /mercadopago/avisos`), la vuelta del cliente a su cuenta y `php artisan payments:check-online`, programado cada 5 minutos (necesita el scheduler de Laravel en marcha).
 - Un pago iniciado vence a los 10 minutos. Mientras tanto, otra persona no puede empezar a pagar los mismos pedidos y caja ve un aviso.
 - Si alguien paga algo que ya estaba cobrado, el cobro queda marcado con **Revisar** en **Cobros**. Las devoluciones se hacen desde Mercado Pago y el panel las refleja al recibir el aviso.
 - La vuelta automática y los avisos necesitan que `APP_URL` sea una dirección pública con `https`. En una computadora local, el cliente tiene que volver a *Mi pedido* por sí mismo, y el pago se confirma ahí.

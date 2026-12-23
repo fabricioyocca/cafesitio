@@ -24,6 +24,10 @@ class OnlinePayments
 {
     private const SECONDS_BETWEEN_CHECKS = 4;
 
+    private const SECONDS_AFTER_FAILURE = 30;
+
+    private const RECENT_CHECK_KEY = 'online-payments-check';
+
     public function __construct(private MercadoPagoClient $mercadoPago) {}
 
     public function isAvailable(): bool
@@ -106,6 +110,36 @@ class OnlinePayments
     {
         foreach ($session->onlineCheckouts()->awaitingConfirmation()->get() as $checkout) {
             $this->check($checkout);
+        }
+    }
+
+    /**
+     * Confirm what is being paid right now at any table. The staff screens call it every
+     * few seconds, so all of them share one request and it is skipped when nobody is paying.
+     */
+    public function checkRecent(): void
+    {
+        $isSomebodyPaying = $this->isAvailable() && OnlineCheckout::query()
+            ->awaitingConfirmation()
+            ->whereNotNull('payment_url')
+            ->where('expires_at', '>', now()->subMinutes(5))
+            ->exists();
+
+        if (! $isSomebodyPaying || ! Cache::add(self::RECENT_CHECK_KEY, true, self::SECONDS_BETWEEN_CHECKS)) {
+            return;
+        }
+
+        try {
+            $payments = $this->mercadoPago->recentPayments();
+        } catch (MercadoPagoException $exception) {
+            Cache::put(self::RECENT_CHECK_KEY, true, self::SECONDS_AFTER_FAILURE);
+            report($exception);
+
+            return;
+        }
+
+        foreach ($payments as $payment) {
+            $this->apply($payment);
         }
     }
 

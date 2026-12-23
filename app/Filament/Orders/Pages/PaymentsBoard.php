@@ -2,6 +2,7 @@
 
 namespace App\Filament\Orders\Pages;
 
+use App\Filament\Orders\Concerns\NoticesOnlinePayments;
 use App\Models\Payment;
 use App\Models\TableSession;
 use App\Services\PaymentRecorder;
@@ -21,6 +22,8 @@ use Livewire\Attributes\Url;
  */
 class PaymentsBoard extends Page
 {
+    use NoticesOnlinePayments;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
     protected static ?string $navigationLabel = 'Cobros';

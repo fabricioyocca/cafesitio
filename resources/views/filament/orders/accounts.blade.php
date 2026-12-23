@@ -1,4 +1,5 @@
 @use('App\Models\Order')
+@use('App\Models\Payment')
 @use('App\Support\Money')
 
 <div class="accounts">
@@ -37,7 +38,12 @@
                 @foreach ($payments as $payment)
                     <li>
                         <span>{{ $payment->created_at->timezone(config('ordering.timezone'))->format('H:i') }} · {{ $payment->method->getLabel() }}@if ($payment->tipCents() > 0) · incluye {{ Money::format($payment->tipCents()) }} de propina @endif</span>
-                        <span>{{ Money::format($payment->totalCents()) }}</span>
+                        <span>
+                            {{ Money::format($payment->totalCents()) }}
+                            @can('viewAny', Payment::class)
+                                · <a class="payment__ticket" href="{{ route('filament.pedidos.payments.ticket', $payment) }}" target="_blank" rel="noopener">Ticket</a>
+                            @endcan
+                        </span>
                     </li>
                 @endforeach
             </ul>

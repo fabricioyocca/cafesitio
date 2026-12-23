@@ -2,7 +2,7 @@
 @use('App\Support\Money')
 
 <x-filament-panels::page>
-    <div class="tables" wire:poll.10s>
+    <div class="tables" wire:poll.5s.keep-alive="checkForPayments">
         @forelse ($sectors as $sector => $tables)
             <section aria-labelledby="sector-{{ $loop->index }}">
                 <h2 class="board__title" id="sector-{{ $loop->index }}">{{ $sector }}</h2>

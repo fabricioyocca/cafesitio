@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\StaffRole;
+use App\Filament\Orders\Pages\PaymentsBoard;
 use App\Filament\Orders\Pages\TablesBoard;
 use App\Models\OnlineCheckout;
 use App\Models\Order;
@@ -45,7 +46,7 @@ class OnlinePaymentTest extends TestCase
             'api.mercadopago.com/checkout/preferences' => Http::response(['id' => '1-abc', 'init_point' => self::PAYMENT_URL], 201),
             'api.mercadopago.com/checkout/preferences/*' => Http::response(['id' => '1-abc']),
             'api.mercadopago.com/v1/payments/search*' => fn (Request $request) => Http::response([
-                'results' => array_values(array_filter($this->remotePayments, fn (array $payment): bool => $payment['external_reference'] === $request['external_reference'])),
+                'results' => array_values(array_filter($this->remotePayments, fn (array $payment): bool => ! isset($request['external_reference']) || $payment['external_reference'] === $request['external_reference'])),
             ]),
             'api.mercadopago.com/v1/payments/*' => function (Request $request) {
                 $payment = collect($this->remotePayments)->firstWhere('id', (int) basename($request->url()));
@@ -297,6 +298,59 @@ class OnlinePaymentTest extends TestCase
         $this->assertDatabaseCount('payments', 1);
     }
 
+    #[TestWith([TablesBoard::class])]
+    #[TestWith([PaymentsBoard::class])]
+    public function test_staff_screen_records_and_announces_a_payment_by_itself(string $page): void
+    {
+        $checkout = $this->checkout();
+        $checkout->session->table->update(['number' => 5]);
+        $this->actingAsCashier();
+        $screen = Livewire::test($page)->call('checkForPayments')->assertNotNotified();
+
+        $this->remotePayment($checkout);
+        $this->travel(5)->seconds();
+        $screen->call('checkForPayments')
+            ->assertNotified("Mesa 5: entró un pago de $\u{00A0}7.000")
+            ->assertSee("$\u{00A0}7.000");
+
+        $this->assertTrue(Order::query()->sole()->isPaid());
+    }
+
+    public function test_mercado_pago_is_not_asked_when_nobody_is_paying(): void
+    {
+        OnlineCheckout::factory()->create(['expires_at' => now()->subMinutes(6)]);
+        $this->actingAsCashier();
+
+        Livewire::test(TablesBoard::class)->call('checkForPayments');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_several_screens_share_the_same_request(): void
+    {
+        $this->checkout();
+        $this->actingAsCashier();
+
+        Livewire::test(TablesBoard::class)->call('checkForPayments');
+        Livewire::test(PaymentsBoard::class)->call('checkForPayments');
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_screen_keeps_working_when_mercado_pago_fails(): void
+    {
+        $this->checkout();
+        $this->actingAsCashier();
+        Http::swap(new Factory);
+        Http::fake(['*' => Http::response(status: 500)]);
+
+        $screen = Livewire::test(TablesBoard::class)->call('checkForPayments')->assertOk();
+        $this->travel(10)->seconds();
+        $screen->call('checkForPayments');
+
+        Http::assertSentCount(1);
+    }
+
     public function test_cashier_is_warned_and_charging_stops_the_attempt_in_progress(): void
     {
         $checkout = $this->checkout();
@@ -407,6 +461,12 @@ class OnlinePaymentTest extends TestCase
             'currency_id' => 'ARS',
             ...$data,
         ];
+    }
+
+    private function actingAsCashier(): void
+    {
+        $this->actingAs(User::factory()->withRole(StaffRole::Cashier)->create());
+        Filament::setCurrentPanel('pedidos');
     }
 
     private function returnUrl(OnlineCheckout $checkout): string

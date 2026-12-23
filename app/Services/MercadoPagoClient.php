@@ -101,6 +101,25 @@ class MercadoPagoClient
     }
 
     /**
+     * Payments that changed in the last half hour, so one request covers every table.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws MercadoPagoException
+     */
+    public function recentPayments(): array
+    {
+        return $this->send(fn (PendingRequest $http): Response => $http->get('/v1/payments/search', [
+            'range' => 'date_last_updated',
+            'begin_date' => 'NOW-30MINUTES',
+            'end_date' => 'NOW',
+            'sort' => 'date_last_updated',
+            'criteria' => 'desc',
+            'limit' => 100,
+        ]))->json('results', []);
+    }
+
+    /**
      * @param  callable(PendingRequest): Response  $request
      *
      * @throws MercadoPagoException

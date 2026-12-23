@@ -72,6 +72,11 @@ class Payment extends Model
         return $this->voided_at !== null;
     }
 
+    public function ticketNumber(): string
+    {
+        return 'N.º '.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+    }
+
     public function tipCents(): int
     {
         return Money::toCents($this->tip);

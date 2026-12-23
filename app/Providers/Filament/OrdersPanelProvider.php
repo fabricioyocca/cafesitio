@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Controllers\PaymentTicketController;
+use App\Models\Payment;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -19,6 +21,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
@@ -51,6 +54,11 @@ class OrdersPanelProvider extends PanelProvider
                     ->visible(fn (): bool => auth()->user()->is_admin)
                     ->sort(100),
             ])
+            ->authenticatedRoutes(function (): void {
+                Route::get('/cobros/{payment}/ticket', PaymentTicketController::class)
+                    ->can('viewAny', Payment::class)
+                    ->name('payments.ticket');
+            })
             ->discoverPages(in: app_path('Filament/Orders/Pages'), for: 'App\Filament\Orders\Pages')
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => Blade::render("@vite('resources/css/orders-panel.css')"))
             ->middleware([

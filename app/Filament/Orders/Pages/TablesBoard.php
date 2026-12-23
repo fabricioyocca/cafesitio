@@ -5,6 +5,7 @@ namespace App\Filament\Orders\Pages;
 use App\Enums\PaymentMethod;
 use App\Exceptions\PaymentCannotBeRecordedException;
 use App\Exceptions\TableHasDebtException;
+use App\Filament\Orders\Concerns\NoticesOnlinePayments;
 use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\Payment;
@@ -40,6 +41,8 @@ use Livewire\Attributes\Locked;
  */
 class TablesBoard extends Page
 {
+    use NoticesOnlinePayments;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
     protected static ?string $navigationLabel = 'Mesas';
@@ -186,6 +189,7 @@ class TablesBoard extends Page
                     ->success()
                     ->title('Cobro registrado: '.Money::format($payment->totalCents()))
                     ->body($isSettled ? "La {$session->table->name()} no debe nada. Ya se puede cerrar." : 'Todavía queda consumo sin cobrar en la mesa.')
+                    ->actions([$this->ticketAction($payment)])
                     ->send();
             });
     }

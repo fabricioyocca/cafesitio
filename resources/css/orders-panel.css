@@ -103,6 +103,8 @@
 .payment__void, .payment__amount--debt { color: var(--op-without); }
 .payment__side { flex: none; text-align: right; }
 .payment__amount { font-variant-numeric: tabular-nums; }
+.payment__ticket { text-decoration: underline; text-underline-offset: .25em; }
+.payment__side .payment__ticket { display: block; padding: .35rem 0; }
 .payment--voided .payment__amount { color: var(--op-muted); text-decoration: line-through; }
 
 @media (max-width: 900px) {
