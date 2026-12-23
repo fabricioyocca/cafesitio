@@ -31,15 +31,22 @@ class TableAccess
     public function join(DiningTable $table, string $code, string $name, Request $request): TableGuest
     {
         $session = $table->openSession()->first();
-        $this->countAttempt($table, $session, $request->ip());
 
-        if (! $session || ! hash_equals($session->code, $code)) {
+        if (! $session) {
             throw ValidationException::withMessages([
-                'code' => 'El código no es correcto o la mesa todavía no está abierta. Consultá al personal.',
+                'code' => "La {$table->name()} todavía no está abierta. Pedile al personal que la abra y te dé el código.",
             ]);
         }
 
-        $this->forgetAttempt($table, $session, $request->ip());
+        $this->countAttempt($session, $request->ip());
+
+        if (! hash_equals($session->code, $code)) {
+            throw ValidationException::withMessages([
+                'code' => "Ese no es el código de la {$table->name()}. Revisalo con el personal.",
+            ]);
+        }
+
+        $this->forgetAttempt($session, $request->ip());
 
         $token = Str::random(self::TOKEN_LENGTH);
         $guest = $session->guests()->create(['name' => $name, 'token_hash' => $this->hash($token)]);
@@ -78,7 +85,8 @@ class TableAccess
      */
     public function isBlocked(DiningTable $table): bool
     {
-        return RateLimiter::tooManyAttempts($this->attemptsKey($table, $table->openSession), config('ordering.join_attempts.per_table') + 1);
+        return $table->openSession !== null
+            && RateLimiter::tooManyAttempts($this->attemptsKey($table->openSession), config('ordering.join_attempts.per_table') + 1);
     }
 
     /**
@@ -86,13 +94,13 @@ class TableAccess
      *
      * @throws ValidationException
      */
-    private function countAttempt(DiningTable $table, ?TableSession $session, ?string $address): void
+    private function countAttempt(TableSession $session, ?string $address): void
     {
         $limits = config('ordering.join_attempts');
         $seconds = $limits['block_minutes'] * 60;
 
-        $isAllowed = RateLimiter::hit($this->attemptsKey($table, $session).":{$address}", $seconds) <= $limits['per_address']
-            && RateLimiter::hit($this->attemptsKey($table, $session), $seconds) <= $limits['per_table'];
+        $isAllowed = RateLimiter::hit($this->attemptsKey($session).":{$address}", $seconds) <= $limits['per_address']
+            && RateLimiter::hit($this->attemptsKey($session), $seconds) <= $limits['per_table'];
 
         if (! $isAllowed) {
             throw ValidationException::withMessages([
@@ -104,20 +112,20 @@ class TableAccess
     /**
      * Correct codes do not count as failed attempts.
      */
-    private function forgetAttempt(DiningTable $table, ?TableSession $session, ?string $address): void
+    private function forgetAttempt(TableSession $session, ?string $address): void
     {
         $seconds = config('ordering.join_attempts.block_minutes') * 60;
 
-        RateLimiter::decrement($this->attemptsKey($table, $session).":{$address}", $seconds);
-        RateLimiter::decrement($this->attemptsKey($table, $session), $seconds);
+        RateLimiter::decrement($this->attemptsKey($session).":{$address}", $seconds);
+        RateLimiter::decrement($this->attemptsKey($session), $seconds);
     }
 
     /**
      * The key depends on the current code, so attempts start from zero when it changes.
      */
-    private function attemptsKey(DiningTable $table, ?TableSession $session): string
+    private function attemptsKey(TableSession $session): string
     {
-        return "table-join:{$table->id}:{$session?->id}:{$session?->code}";
+        return "table-join:{$session->id}:{$session->code}";
     }
 
     private function hash(string $token): string

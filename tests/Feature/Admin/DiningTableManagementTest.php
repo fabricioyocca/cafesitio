@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Filament\Resources\DiningTables\Pages\ManageDiningTables;
 use App\Models\DiningTable;
+use App\Models\TableSession;
 use App\Models\User;
 use App\Services\QrCodeGenerator;
 use Filament\Actions\CreateAction;
@@ -55,6 +56,19 @@ class DiningTableManagementTest extends AdminTestCase
         Livewire::test(ManageDiningTables::class)
             ->mountAction(TestAction::make('viewQr')->table($table))
             ->assertMountedActionModalSee($table->menuUrl());
+    }
+
+    public function test_qr_preview_shows_the_code_only_while_the_table_is_open(): void
+    {
+        $openTable = TableSession::factory()->create(['code' => '4821'])->table;
+        $closedTable = DiningTable::factory()->create();
+
+        Livewire::test(ManageDiningTables::class)
+            ->mountAction(TestAction::make('viewQr')->table($openTable))
+            ->assertMountedActionModalSee('4821');
+        Livewire::test(ManageDiningTables::class)
+            ->mountAction(TestAction::make('viewQr')->table($closedTable))
+            ->assertMountedActionModalSee('Mesa cerrada.');
     }
 
     public function test_print_page_includes_the_qr_of_every_active_table(): void

@@ -48,7 +48,9 @@ class JoinTableTest extends TestCase
     {
         $table = TableSession::factory()->create(['code' => '4821'])->table;
 
-        $this->join($table, '1111')->assertSessionHasErrors('code')->assertCookieMissing(TableAccess::COOKIE);
+        $this->join($table, '1111')
+            ->assertSessionHasErrors(['code' => "Ese no es el código de la {$table->name()}. Revisalo con el personal."])
+            ->assertCookieMissing(TableAccess::COOKIE);
 
         $this->assertDatabaseEmpty('table_guests');
     }
@@ -65,7 +67,20 @@ class JoinTableTest extends TestCase
     {
         $table = TableSession::factory()->closed()->create(['code' => '4821'])->table;
 
-        $this->join($table, '4821')->assertSessionHasErrors('code');
+        $this->join($table, '4821')
+            ->assertSessionHasErrors(['code' => "La {$table->name()} todavía no está abierta. Pedile al personal que la abra y te dé el código."]);
+    }
+
+    public function test_attempts_on_a_closed_table_do_not_block_it_once_opened(): void
+    {
+        config(['ordering.join_attempts.per_address' => 1]);
+        $table = DiningTable::factory()->create();
+        $this->join($table, '1234');
+        $this->join($table, '1234');
+
+        $session = app(TableSessionManager::class)->open($table);
+
+        $this->join($table, $session->code)->assertSessionHasNoErrors();
     }
 
     #[TestWith(['', 'Ana', 'code'])]
