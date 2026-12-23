@@ -67,3 +67,22 @@ export function initPaymentTotal(form) {
     window.addEventListener('pageshow', update);
     update();
 }
+
+/**
+ * Hides the fields that only matter for one of the choices, and requires them when shown.
+ */
+export function initConditionalFields(container) {
+    const form = container.closest('form');
+    const fields = container.querySelectorAll('input, select');
+
+    function update() {
+        const isShown = form.querySelector('[name="when"]:checked')?.value === container.dataset.shownWhen;
+
+        container.hidden = !isShown;
+        fields.forEach((field) => (field.required = isShown));
+    }
+
+    form.addEventListener('change', update);
+    window.addEventListener('pageshow', update);
+    update();
+}

@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\TakeawayMode;
 use App\Models\Product;
 use App\Models\TableGuest;
+use App\Models\Takeaway;
 use App\Support\CartLine;
 use Closure;
 use Illuminate\Support\Collection;
@@ -12,7 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * What a customer has chosen but not sent yet. Only identifiers are stored:
+ * What a customer has chosen but not sent yet, at a table or to take away. Only identifiers are stored:
  * names and prices always come from the current menu.
  */
 class TableCart
@@ -23,9 +25,9 @@ class TableCart
      *
      * @return Collection<int, CartLine>
      */
-    public function lines(TableGuest $guest): Collection
+    public function lines(TableGuest|Takeaway $customer): Collection
     {
-        $entries = collect($guest->cart ?? []);
+        $entries = collect($customer->cart ?? []);
 
         $products = Product::query()
             ->active()
@@ -34,11 +36,13 @@ class TableCart
             ->keyBy('id');
 
         return $entries
-            ->map(function (array $entry) use ($products): ?CartLine {
+            ->map(function (array $entry) use ($products, $customer): ?CartLine {
                 $product = $products->get($entry['product_id']);
                 $options = $product?->options->whereIn('id', $entry['option_ids'])->values();
 
-                if (! $product || $options->count() !== count($entry['option_ids'])) {
+                $isSold = $product && ! ($customer instanceof Takeaway && $product->takeaway_mode === TakeawayMode::Unavailable);
+
+                if (! $isSold || $options->count() !== count($entry['option_ids'])) {
                     return null;
                 }
 
@@ -51,15 +55,15 @@ class TableCart
     /**
      * Drop the lines that can no longer be ordered and tell whether there were any.
      */
-    public function prune(TableGuest $guest): bool
+    public function prune(TableGuest|Takeaway $customer): bool
     {
-        $validKeys = $this->lines($guest)->pluck('key');
+        $validKeys = $this->lines($customer)->pluck('key');
 
-        if ($validKeys->count() === count($guest->cart ?? [])) {
+        if ($validKeys->count() === count($customer->cart ?? [])) {
             return false;
         }
 
-        $this->change($guest, fn (Collection $entries): Collection => $entries->whereIn('key', $validKeys));
+        $this->change($customer, fn (Collection $entries): Collection => $entries->whereIn('key', $validKeys));
 
         return true;
     }
@@ -69,9 +73,9 @@ class TableCart
      *
      * @throws ValidationException
      */
-    public function add(TableGuest $guest, Product $product, int $quantity, array $optionIds, ?string $note): void
+    public function add(TableGuest|Takeaway $customer, Product $product, int $quantity, array $optionIds, ?string $note): void
     {
-        $this->change($guest, function (Collection $entries) use ($product, $quantity, $optionIds, $note): Collection {
+        $this->change($customer, function (Collection $entries) use ($product, $quantity, $optionIds, $note): Collection {
             if ($entries->count() >= config('ordering.max_cart_lines')) {
                 throw ValidationException::withMessages([
                     'quantity' => 'Tu pedido ya tiene muchos productos. Envialo y después seguí con otro.',
@@ -88,16 +92,16 @@ class TableCart
         });
     }
 
-    public function updateQuantity(TableGuest $guest, string $key, int $quantity): void
+    public function updateQuantity(TableGuest|Takeaway $customer, string $key, int $quantity): void
     {
-        $this->change($guest, fn (Collection $entries): Collection => $entries->map(
+        $this->change($customer, fn (Collection $entries): Collection => $entries->map(
             fn (array $entry): array => $entry['key'] === $key ? [...$entry, 'quantity' => $quantity] : $entry,
         ));
     }
 
-    public function remove(TableGuest $guest, string $key): void
+    public function remove(TableGuest|Takeaway $customer, string $key): void
     {
-        $this->change($guest, fn (Collection $entries): Collection => $entries->where('key', '!=', $key));
+        $this->change($customer, fn (Collection $entries): Collection => $entries->where('key', '!=', $key));
     }
 
     /**
@@ -105,11 +109,11 @@ class TableCart
      *
      * @param  Closure(Collection<int, array<string, mixed>>): Collection<int, array<string, mixed>>  $change
      */
-    private function change(TableGuest $guest, Closure $change): void
+    private function change(TableGuest|Takeaway $customer, Closure $change): void
     {
-        DB::transaction(function () use ($guest, $change): void {
-            $current = TableGuest::query()->lockForUpdate()->findOrFail($guest->id);
-            $guest->update(['cart' => $change(collect($current->cart ?? []))->values()->all()]);
+        DB::transaction(function () use ($customer, $change): void {
+            $current = $customer->newQuery()->lockForUpdate()->findOrFail($customer->id);
+            $customer->update(['cart' => $change(collect($current->cart ?? []))->values()->all()]);
         });
     }
 }

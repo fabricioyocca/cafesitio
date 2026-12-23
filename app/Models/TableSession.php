@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Support\PayableAccount;
 use Database\Factories\TableSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * Its code is what lets customers order, and it is useless once the session closes.
  */
 #[Fillable(['opened_by', 'code', 'is_open', 'closed_at', 'closed_by', 'unpaid_reason'])]
-class TableSession extends Model
+class TableSession extends Model implements PayableAccount
 {
     /** @use HasFactory<TableSessionFactory> */
     use HasFactory;
@@ -66,6 +67,16 @@ class TableSession extends Model
     public function unpaidOrders(): HasManyThrough
     {
         return $this->billableOrders()->whereNull('payment_id');
+    }
+
+    public function acceptsPayments(): bool
+    {
+        return (bool) $this->is_open;
+    }
+
+    public function accountName(): string
+    {
+        return $this->getRelationValue('table')->name();
     }
 
     /**

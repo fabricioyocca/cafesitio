@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Money;
+use App\Support\PayableAccount;
 use Database\Factories\OnlineCheckoutFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * An attempt to pay with Mercado Pago. It remembers which orders and how much the
  * customer agreed to pay. It is not money: that only exists once there is a Payment.
  */
-#[Fillable(['reference', 'table_session_id', 'table_guest_id', 'order_ids', 'amount', 'tip', 'preference_id', 'payment_url', 'expires_at'])]
+#[Fillable(['reference', 'table_session_id', 'takeaway_id', 'table_guest_id', 'order_ids', 'amount', 'tip', 'preference_id', 'payment_url', 'expires_at'])]
 class OnlineCheckout extends Model
 {
     /** @use HasFactory<OnlineCheckoutFactory> */
@@ -41,6 +42,19 @@ class OnlineCheckout extends Model
     public function session(): BelongsTo
     {
         return $this->belongsTo(TableSession::class, 'table_session_id');
+    }
+
+    /**
+     * @return BelongsTo<Takeaway, $this>
+     */
+    public function takeaway(): BelongsTo
+    {
+        return $this->belongsTo(Takeaway::class);
+    }
+
+    public function account(): PayableAccount
+    {
+        return $this->takeaway ?? $this->session;
     }
 
     /**

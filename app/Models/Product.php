@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ProductOptionType;
+use App\Enums\TakeawayMode;
 use App\Models\Concerns\FlushesSiteContent;
 use App\Models\Concerns\HasManagedImages;
 use Database\Factories\ProductFactory;
@@ -14,11 +15,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['product_category_id', 'name', 'description', 'price', 'image', 'image_alt', 'is_featured', 'is_active', 'sort_order'])]
+#[Fillable(['product_category_id', 'name', 'description', 'price', 'image', 'image_alt', 'is_featured', 'is_active', 'sort_order', 'takeaway_mode'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
     use FlushesSiteContent, HasFactory, HasManagedImages;
+
+    /** @var array<string, string> */
+    protected $attributes = [
+        'takeaway_mode' => 'prepaid',
+    ];
 
     /**
      * @return array<string, string>
@@ -29,6 +35,7 @@ class Product extends Model
             'price' => 'decimal:2',
             'is_featured' => 'boolean',
             'is_active' => 'boolean',
+            'takeaway_mode' => TakeawayMode::class,
         ];
     }
 

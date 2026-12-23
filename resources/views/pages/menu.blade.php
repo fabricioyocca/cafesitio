@@ -16,6 +16,10 @@
         <div class="container">
             <h1 class="menu-page__title">{{ $guest ? "Hola, {$guest->name}" : 'La carta' }}</h1>
 
+            @if (! $table && ($settings['accepts_takeaway'] ?? true))
+                <p class="menu-page__takeaway"><x-button :href="route('takeaway.menu')" variant="outline">Pedir para llevar</x-button></p>
+            @endif
+
             @if (session('table_notice'))
                 <p class="notice" role="status">{{ session('table_notice') }}</p>
             @endif
@@ -42,7 +46,7 @@
             @endif
 
             <x-menu-filters :categories="$categories" class="menu-page__filters" />
-            <x-menu-grid :products="$products" :reveal="false" :order-table="$guest ? $table : null" />
+            <x-menu-grid :products="$products" :reveal="false" :order-url="$guest ? fn (array $product): string => route('table.product', ['table' => $table->token, 'product' => $product['id']]) : null" />
         </div>
     </main>
 

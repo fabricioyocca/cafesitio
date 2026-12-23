@@ -50,7 +50,7 @@ class MercadoPagoClient
                 'binary_mode' => true,
                 'expires' => true,
                 'expiration_date_to' => $this->date($checkout->expires_at),
-                'payment_methods' => ['excluded_payment_types' => [['id' => 'ticket'], ['id' => 'atm']]],
+                'payment_methods' => ['excluded_payment_types' => [['id' => 'ticket'], ['id' => 'atm']], 'installments' => 1],
                 'statement_descriptor' => 'MANINA',
                 ...$returnUrl ? ['back_urls' => ['success' => $returnUrl, 'pending' => $returnUrl, 'failure' => $returnUrl], 'auto_return' => 'approved'] : [],
                 ...$notificationUrl ? ['notification_url' => $notificationUrl] : [],

@@ -3,16 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\OnlinePaymentException;
+use App\Http\Controllers\Concerns\ReportsOnlinePayment;
 use App\Http\Middleware\EnsureTableGuest;
 use App\Http\Requests\StartOnlinePaymentRequest;
 use App\Models\DiningTable;
 use App\Services\OnlinePayments;
-use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class TablePaymentController extends Controller
 {
+    use ReportsOnlinePayment;
+
     public function __construct(private OnlinePayments $payments) {}
 
     /**
@@ -41,18 +43,7 @@ class TablePaymentController extends Controller
     {
         $checkout = EnsureTableGuest::guest($request)->onlineCheckouts()->latest('id')->first();
 
-        if (! $checkout) {
-            return $this->toAccount($table);
-        }
-
-        $isAnswered = $this->payments->check($checkout);
-        $payment = $checkout->payments()->whereNull('voided_at')->first();
-
-        return match (true) {
-            $payment !== null => $this->toAccount($table)->with('payment_notice', 'Recibimos tu pago de '.Money::format($payment->totalCents()).'. ¡Gracias!'),
-            $isAnswered => $this->toAccount($table)->with('payment_error', 'Mercado Pago todavía no nos confirmó el pago. Si ya pagaste, esperá unos segundos y volvé a comprobar.'),
-            default => $this->toAccount($table)->with('payment_error', 'No pudimos consultar a Mercado Pago. Probá de nuevo en un momento.'),
-        };
+        return $checkout ? $this->toAccount($table)->with($this->paymentResult($checkout, $this->payments)) : $this->toAccount($table);
     }
 
     private function toAccount(DiningTable $table): RedirectResponse

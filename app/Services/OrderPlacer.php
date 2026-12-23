@@ -65,16 +65,7 @@ class OrderPlacer
             'total' => Money::fromCents($totalCents),
         ]);
 
-        $order->items()->createMany($lines->map(fn (CartLine $line): array => [
-            'product_id' => $line->product->id,
-            'name' => $line->product->name,
-            'quantity' => $line->quantity,
-            'unit_price' => Money::fromCents($line->unitCents()),
-            'removed_ingredients' => $line->removedIngredients(),
-            'extras' => $line->extras(),
-            'note' => $line->note,
-        ]));
-
+        $order->addLines($lines);
         $guest->update(['cart' => []]);
 
         return $order;

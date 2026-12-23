@@ -27,7 +27,7 @@
 }
 
 .board, .tables, .accounts { color: var(--op-ink); }
-.board .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.board .sr-only, .takeaways .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .board__sound { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
 .board__sound-button { min-height: 2.75rem; padding: 0 1.1rem; border: 1px solid var(--op-line); border-radius: .5rem; background: var(--op-card); cursor: pointer; }
 .board__sound-button[aria-pressed='true'] { border-color: var(--op-with); color: var(--op-with); }
@@ -57,6 +57,22 @@
 .ticket__button { flex: 1 1 100%; min-height: 3.5rem; border-radius: .5rem; background: var(--op-button); color: var(--op-button-text); font-size: 1.15rem; font-weight: 600; cursor: pointer; }
 .ticket__link { min-height: 2.75rem; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
 .ticket__button:disabled, .ticket__link:disabled { opacity: .5; }
+
+.ticket__pickup { margin: .35rem 0 0; font-size: 1.1rem; font-weight: 700; }
+.ticket__unpaid { flex: 1 1 100%; margin: 0; color: var(--op-late); font-weight: 600; }
+.ticket__total { display: flex; justify-content: space-between; margin: .75rem 0 0; font-size: 1.1rem; font-weight: 600; }
+.ticket__contact { margin: .35rem 0 0; }
+.ticket__contact a, .board__requests a { text-decoration: underline; text-underline-offset: .25em; }
+.board__requests { margin: 0 0 1rem; padding: .9rem 1.1rem; border-radius: .6rem; background: var(--op-note); font-size: 1.1rem; font-weight: 600; }
+
+.takeaways { display: grid; gap: 2rem; color: var(--op-ink); }
+.takeaways__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.takeaways__bar p { margin: 0; font-weight: 600; }
+.takeaways__bar .board__sound { margin: 0; }
+.takeaways__paused { color: var(--op-without); }
+.takeaways__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); align-items: start; gap: 1rem; margin-top: .75rem; }
+.takeaways__grid .ticket { border: 1px solid var(--op-line); }
+.takeaways__grid .ticket--late { border-color: var(--op-late); }
 
 .tables { display: grid; gap: 2rem; }
 .tables__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; margin-top: .75rem; }

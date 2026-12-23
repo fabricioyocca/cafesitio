@@ -1,4 +1,4 @@
-@props(['product', 'reveal' => true, 'orderUrl' => null])
+@props(['product', 'reveal' => true, 'orderUrl' => null, 'isOnRequest' => false])
 
 <article class="product-card" @if ($orderUrl) id="producto-{{ $product['id'] }}" @endif data-category="{{ $product['category'] }}" @if ($reveal) data-reveal @endif>
     <div class="product-card__media">
@@ -18,6 +18,9 @@
             <p class="product-card__price"><span class="sr-only">Precio: </span>$&nbsp;{{ number_format((float) $product['price'], 0, ',', '.') }}</p>
         </div>
         <p class="product-card__description">{{ $product['description'] }}</p>
+        @if ($isOnRequest)
+            <p class="product-card__request">Por encargo</p>
+        @endif
         @if ($orderUrl)
             <a class="product-card__order" href="{{ $orderUrl }}">Agregar<span class="sr-only"> {{ $product['name'] }}</span></a>
         @endif

@@ -94,6 +94,25 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 - Cada cobro tiene su **ticket** con el logo, el detalle y el total, pensado para papel de 80 mm. Es un comprobante interno, no una factura.
 - Un cobro no se borra, se anula con un motivo, y solo mientras la mesa sigue abierta. Un pedido pagado no se puede cancelar sin anular antes su cobro.
 
+### Pedidos para llevar (`/para-llevar`)
+
+El cliente arma el pedido desde la web, sin código ni registro, y deja su nombre y teléfono. En **Productos**, el campo *Para llevar* define cómo se vende cada uno:
+
+| Opción | Qué pasa |
+| --- | --- |
+| **Se prepara en el momento** (por defecto) | Se paga antes con Mercado Pago. Entra a la cocina recién cuando se confirma el pago. Se retira lo antes posible o a una hora elegida. |
+| **Por encargo** | No se paga por adelantado. El local lo acepta o lo rechaza, y se cobra al retirar. |
+| **No se vende para llevar** | No se ofrece en `/para-llevar`. |
+
+- Si alguien mezcla las dos cosas, la compra se divide en dos pedidos: paga solo lo que se prepara en el momento.
+- En `/pedidos`, la sección **Para llevar** muestra los encargos por confirmar y los próximos retiros. Mozo y caja aceptan, rechazan con un motivo y avisan por WhatsApp (el mensaje se abre escrito, lo envía una persona). Solo caja cobra. Cocina puede mirar, sin ver los teléfonos.
+- Un pedido para llevar no se puede marcar como entregado sin estar pagado.
+- La cocina ve los pedidos programados 30 minutos antes del retiro, y los encargos 24 horas antes.
+- *Pausar pedidos* deja de tomar pedidos nuevos hasta volver a activarlos.
+- Horarios de retiro, días cerrados, anticipación y límites se cambian en `config/ordering.php`, clave `takeaway`. No dependen del texto de horarios del sitio. El 25/12 y el 1/1 vienen cerrados.
+- Cada compra tiene una página propia con un enlace secreto, fuera de los buscadores. Los carritos abandonados se borran a los 2 días (necesita el scheduler).
+- Para cancelar algo ya pagado se devuelve el dinero desde Mercado Pago y se toca *Comprobar devolución* en **Cobros**: el cobro se anula y el pedido sale de la cocina.
+
 ### Pago con Mercado Pago
 
 Desde *Mi pedido*, el cliente paga su cuenta o lo que falta de toda la mesa, con propina opcional, en la página de Mercado Pago (Checkout Pro). De los demás solo ve el total.
@@ -101,6 +120,7 @@ Desde *Mi pedido*, el cliente paga su cuenta o lo que falta de toda la mesa, con
 - Un pago se registra únicamente después de confirmarlo con la API de Mercado Pago: importe, moneda y referencia. Lo que diga la dirección de vuelta no cuenta.
 - **Mesas** y **Cobros** consultan a Mercado Pago cada 5 segundos mientras alguien está pagando, y avisan en pantalla cuando entra el pago.
 - Además, la confirmación llega por otros tres caminos, y repetirla no duplica el cobro: el aviso firmado (`POST /mercadopago/avisos`), la vuelta del cliente a su cuenta y `php artisan payments:check-online`, programado cada 5 minutos (necesita el scheduler de Laravel en marcha).
+- Se paga en un solo pago, sin cuotas.
 - Un pago iniciado vence a los 10 minutos. Mientras tanto, otra persona no puede empezar a pagar los mismos pedidos y caja ve un aviso.
 - Si alguien paga algo que ya estaba cobrado, el cobro queda marcado con **Revisar** en **Cobros**. Las devoluciones se hacen desde Mercado Pago y el panel las refleja al recibir el aviso.
 - La vuelta automática y los avisos necesitan que `APP_URL` sea una dirección pública con `https`. En una computadora local, el cliente tiene que volver a *Mi pedido* por sí mismo, y el pago se confirma ahí.
@@ -158,6 +178,7 @@ Los tests cubren:
 - La carta independiente, las mesas y sus QR.
 - Los pedidos desde la mesa: código, privacidad entre clientes, precios y numeración.
 - El panel de pedidos: permisos por rol, tablero de cocina, mesas, cobros y personal.
+- Los pedidos para llevar: horarios, pago previo, encargos y privacidad.
 - El pago con Mercado Pago: importes, firma de los avisos, pagos repetidos y devoluciones. No usan la red.
 - El SEO (sitemap y robots).
 - La generación con IA, simulada sin red.

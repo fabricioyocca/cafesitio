@@ -2,9 +2,11 @@
 
 namespace App\Filament\Orders\Pages;
 
+use App\Exceptions\MercadoPagoException;
 use App\Filament\Orders\Concerns\NoticesOnlinePayments;
 use App\Models\Payment;
 use App\Models\TableSession;
+use App\Services\OnlinePayments;
 use App\Services\PaymentRecorder;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -18,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
 
 /**
- * Money received in a day, including tables that are already closed.
+ * Money received in a day, including accounts that are already closed.
  */
 class PaymentsBoard extends Page
 {
@@ -32,7 +34,7 @@ class PaymentsBoard extends Page
 
     protected static ?string $slug = 'cobros';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     protected string $view = 'filament.orders.payments';
 
@@ -57,7 +59,7 @@ class PaymentsBoard extends Page
             ->link()
             ->requiresConfirmation()
             ->modalHeading('Anular el cobro')
-            ->modalDescription('Lo que se había pagado vuelve a quedar como deuda de la mesa. El cobro anulado sigue en la lista, sin sumar.')
+            ->modalDescription('Lo que se había pagado vuelve a quedar como deuda de la cuenta. El cobro anulado sigue en la lista, sin sumar.')
             ->schema([
                 TextInput::make('reason')->label('Motivo')->required()->maxLength(200),
             ])
@@ -69,8 +71,35 @@ class PaymentsBoard extends Page
                 if ($payments->void($payment, $data['reason'], auth()->user())) {
                     Notification::make()->success()->title('Cobro anulado.')->send();
                 } else {
-                    Notification::make()->warning()->title('No se puede anular: la mesa ya se cerró, el cobro ya estaba anulado o fue por Mercado Pago.')->send();
+                    Notification::make()->warning()->title('No se puede anular: la cuenta ya se cerró, el cobro ya estaba anulado o fue por Mercado Pago.')->send();
                 }
+            });
+    }
+
+    /**
+     * Refunds are made in Mercado Pago. This asks for the current state of the payment.
+     */
+    public function recheckPaymentAction(): Action
+    {
+        return Action::make('recheckPayment')
+            ->label('Comprobar devolución')
+            ->color('gray')
+            ->link()
+            ->action(function (array $arguments, OnlinePayments $onlinePayments): void {
+                $payment = Payment::query()->whereNotNull('external_id')->findOrFail($arguments['payment']);
+
+                try {
+                    $onlinePayments->checkPayment($payment->external_id);
+                } catch (MercadoPagoException $exception) {
+                    report($exception);
+                    Notification::make()->danger()->title('Mercado Pago no respondió. Probá de nuevo en un momento.')->send();
+
+                    return;
+                }
+
+                $payment->refresh()->isVoided()
+                    ? Notification::make()->success()->title('Mercado Pago confirmó la devolución. El cobro quedó anulado.')->send()
+                    : Notification::make()->info()->title('En Mercado Pago el pago sigue aprobado, sin devoluciones.')->send();
             });
     }
 
@@ -101,7 +130,7 @@ class PaymentsBoard extends Page
     {
         return Payment::query()
             ->whereDate('business_date', $this->day()->toDateString())
-            ->with(['session.table', 'receivedBy', 'orders.guest'])
+            ->with(['session.table', 'takeaway.orders', 'receivedBy', 'orders.guest'])
             ->latest('id')
             ->get();
     }

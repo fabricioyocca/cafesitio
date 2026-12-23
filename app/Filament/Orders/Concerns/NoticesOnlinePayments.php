@@ -32,7 +32,7 @@ trait NoticesOnlinePayments
 
         $payments = Payment::query()
             ->where('id', '>', $this->lastPaymentId)
-            ->with('session.table')
+            ->with(['session.table', 'takeaway'])
             ->orderBy('id')
             ->get();
 
@@ -58,7 +58,7 @@ trait NoticesOnlinePayments
     {
         Notification::make()
             ->success()
-            ->title("{$payment->session->table->name()}: entró un pago de ".Money::format($payment->totalCents()))
+            ->title("{$payment->account()->accountName()}: entró un pago de ".Money::format($payment->totalCents()))
             ->body($payment->review_note ? "Mercado Pago. Revisar: {$payment->review_note}" : 'Mercado Pago lo confirmó.')
             ->persistent()
             ->actions([$this->ticketAction($payment)])

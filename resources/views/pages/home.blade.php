@@ -131,6 +131,9 @@
                 <x-menu-grid :products="$products" />
 
                 <x-button :href="route('menu')" variant="outline" class="menu__standalone-link">Ver solo la carta</x-button>
+                @if ($settings['accepts_takeaway'] ?? true)
+                    <x-button :href="route('takeaway.menu')" class="menu__standalone-link">Pedir para llevar</x-button>
+                @endif
             </div>
         </section>
 

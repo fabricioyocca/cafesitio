@@ -5,6 +5,7 @@ namespace App\Filament\Orders\Pages;
 use App\Enums\PaymentMethod;
 use App\Exceptions\PaymentCannotBeRecordedException;
 use App\Exceptions\TableHasDebtException;
+use App\Filament\Orders\Concerns\ChargesAccounts;
 use App\Filament\Orders\Concerns\NoticesOnlinePayments;
 use App\Models\DiningTable;
 use App\Models\Order;
@@ -19,7 +20,6 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Text;
@@ -41,7 +41,7 @@ use Livewire\Attributes\Locked;
  */
 class TablesBoard extends Page
 {
-    use NoticesOnlinePayments;
+    use ChargesAccounts, NoticesOnlinePayments;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
@@ -127,7 +127,7 @@ class TablesBoard extends Page
                 $session = $this->openSession($arguments);
 
                 if ($session && app(OnlinePayments::class)->isAvailable()) {
-                    app(OnlinePayments::class)->checkSession($session);
+                    app(OnlinePayments::class)->checkAccount($session);
                 }
 
                 $this->orderIdsToCharge = $session?->unpaidOrders()->pluck('orders.id')->all() ?? [];
@@ -146,15 +146,7 @@ class TablesBoard extends Page
                         ->all())
                     ->required()
                     ->live(),
-                ToggleButtons::make('method')->label('Medio de pago')->options(PaymentMethod::atTheCounter())->inline()->required(),
-                TextInput::make('tip')
-                    ->label('Propina (opcional)')
-                    ->helperText('En pesos, sin puntos ni centavos.')
-                    ->prefix('$')
-                    ->integer()
-                    ->minValue(0)
-                    ->maxValue(9_999_999)
-                    ->live(debounce: 400),
+                ...$this->paymentFields(),
                 Text::make(fn (Get $get): string => 'Total a cobrar: '.Money::format(
                     $this->totalCents($this->ordersToCharge($get('guests') ?? [])) + $this->tipCents($get('tip'))
                 ))->size(TextSize::Large)->weight(FontWeight::Bold)->color('primary'),
@@ -284,11 +276,6 @@ class TablesBoard extends Page
     private function totalCents(EloquentCollection $orders): int
     {
         return $orders->sum(fn (Order $order): int => Money::toCents($order->total));
-    }
-
-    private function tipCents(mixed $tip): int
-    {
-        return is_numeric($tip) ? max(0, Money::toCents($tip)) : 0;
     }
 
     /**

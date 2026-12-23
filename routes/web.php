@@ -10,7 +10,12 @@ use App\Http\Controllers\TableMenuController;
 use App\Http\Controllers\TableOrderController;
 use App\Http\Controllers\TablePaymentController;
 use App\Http\Controllers\TableProductController;
+use App\Http\Controllers\TakeawayCartController;
+use App\Http\Controllers\TakeawayController;
+use App\Http\Controllers\TakeawayMenuController;
+use App\Http\Controllers\TakeawayPaymentController;
 use App\Http\Middleware\EnsureTableGuest;
+use App\Http\Middleware\PrivatePage;
 use App\Http\Middleware\PrivateTablePage;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +36,22 @@ Route::prefix('/mesa/{table:token}')->name('table.')->middleware(PrivateTablePag
         Route::get('/pago', [TablePaymentController::class, 'show'])->name('payment.show');
         Route::patch('/pedido/{line}', [TableCartController::class, 'update'])->name('cart.update');
         Route::delete('/pedido/{line}', [TableCartController::class, 'destroy'])->name('cart.destroy');
+    });
+});
+
+Route::prefix('/para-llevar')->name('takeaway.')->group(function (): void {
+    Route::get('/', TakeawayMenuController::class)->name('menu');
+    Route::get('/producto/{product}', [TakeawayCartController::class, 'create'])->name('product');
+    Route::post('/producto/{product}', [TakeawayCartController::class, 'store'])->middleware('throttle:60,1')->name('cart.store');
+
+    Route::middleware(PrivatePage::class)->group(function (): void {
+        Route::get('/pedido', [TakeawayCartController::class, 'show'])->name('cart');
+        Route::post('/pedido', [TakeawayController::class, 'store'])->middleware('throttle:10,1')->name('store');
+        Route::patch('/pedido/{line}', [TakeawayCartController::class, 'update'])->name('cart.update');
+        Route::delete('/pedido/{line}', [TakeawayCartController::class, 'destroy'])->name('cart.destroy');
+        Route::get('/compra/{takeaway:token}', [TakeawayController::class, 'show'])->name('show');
+        Route::post('/compra/{takeaway:token}/pago', [TakeawayPaymentController::class, 'store'])->middleware('throttle:30,1')->name('payment.store');
+        Route::get('/compra/{takeaway:token}/pago', [TakeawayPaymentController::class, 'show'])->name('payment.show');
     });
 });
 

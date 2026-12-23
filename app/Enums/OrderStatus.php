@@ -4,6 +4,8 @@ namespace App\Enums;
 
 enum OrderStatus: string
 {
+    case AwaitingPayment = 'awaiting_payment';
+    case Requested = 'requested';
     case New = 'new';
     case Preparing = 'preparing';
     case Ready = 'ready';
@@ -13,6 +15,8 @@ enum OrderStatus: string
     public function label(): string
     {
         return match ($this) {
+            self::AwaitingPayment => 'Esperando el pago',
+            self::Requested => 'Por confirmar',
             self::New => 'Nuevos',
             self::Preparing => 'En preparación',
             self::Ready => 'Listos',
@@ -32,7 +36,8 @@ enum OrderStatus: string
     }
 
     /**
-     * One step forward or back, or cancelled while the order is still active.
+     * One step forward or back, or cancelled while the order is still active. Takeaway orders
+     * reach the kitchen by being paid or accepted, never from its screen.
      */
     public function canBecome(self $status): bool
     {
@@ -40,7 +45,7 @@ enum OrderStatus: string
             self::New => in_array($status, [self::Preparing, self::Cancelled], true),
             self::Preparing => in_array($status, [self::Ready, self::New, self::Cancelled], true),
             self::Ready => in_array($status, [self::Delivered, self::Preparing, self::Cancelled], true),
-            self::Delivered, self::Cancelled => false,
+            self::AwaitingPayment, self::Requested, self::Delivered, self::Cancelled => false,
         };
     }
 }

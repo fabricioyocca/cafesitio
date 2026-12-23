@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PaymentMethod;
 use App\Support\Money;
+use App\Support\PayableAccount;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Money received for some orders of a table. It is never deleted: a mistake is
  * voided, which leaves its orders unpaid again.
  */
-#[Fillable(['table_session_id', 'business_date', 'method', 'amount', 'tip', 'received_by', 'voided_at', 'voided_by', 'void_reason', 'online_checkout_id', 'external_id', 'review_note'])]
+#[Fillable(['table_session_id', 'takeaway_id', 'business_date', 'method', 'amount', 'tip', 'received_by', 'voided_at', 'voided_by', 'void_reason', 'online_checkout_id', 'external_id', 'review_note'])]
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
@@ -41,6 +42,19 @@ class Payment extends Model
     public function session(): BelongsTo
     {
         return $this->belongsTo(TableSession::class, 'table_session_id');
+    }
+
+    /**
+     * @return BelongsTo<Takeaway, $this>
+     */
+    public function takeaway(): BelongsTo
+    {
+        return $this->belongsTo(Takeaway::class);
+    }
+
+    public function account(): PayableAccount
+    {
+        return $this->takeaway ?? $this->session;
     }
 
     /**

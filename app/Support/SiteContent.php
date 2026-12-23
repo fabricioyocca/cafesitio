@@ -80,6 +80,7 @@ class SiteContent
                 'price' => (string) $product->price,
                 'category' => $product->category?->name ?? 'Carta',
                 'is_featured' => $product->is_featured,
+                'takeaway_mode' => $product->takeaway_mode->value,
                 ...$this->image($product->image, $product->image_alt),
             ])
             ->all();
@@ -124,13 +125,14 @@ class SiteContent
         $setting = SiteSetting::query()->first();
 
         if (! $setting) {
-            return [...$defaults, 'logo' => null];
+            return [...$defaults, 'logo' => null, 'accepts_takeaway' => true];
         }
 
         return [
             'brand' => $defaults['brand'],
             'tagline' => $setting->tagline ?: $defaults['tagline'],
             'logo' => self::imageUrl($setting->logo),
+            'accepts_takeaway' => $setting->accepts_takeaway,
             'phone' => (string) $setting->phone,
             'whatsapp' => (string) $setting->whatsapp,
             'email' => (string) $setting->email,

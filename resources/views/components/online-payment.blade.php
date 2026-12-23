@@ -1,4 +1,4 @@
-@props(['table', 'ownDebt', 'tableDebt', 'activeCheckout' => null])
+@props(['payUrl', 'checkUrl', 'ownDebt', 'tableDebt', 'activeCheckout' => null])
 
 @use('App\Support\Money')
 
@@ -15,12 +15,12 @@
     @if ($activeCheckout)
         <div class="pay__started">
             <p>Empezaste un pago de <strong>{{ Money::format($activeCheckout->totalCents()) }}</strong>. Si ya lo hiciste, comprobalo acá.</p>
-            <a class="button button--solid pay__submit" href="{{ route('table.payment.show', ['table' => $table->token]) }}"><span class="button__label">Ya pagué, comprobar</span></a>
+            <a class="button button--solid pay__submit" href="{{ $checkUrl }}"><span class="button__label">Ya pagué, comprobar</span></a>
             <a class="text-button" href="{{ $activeCheckout->payment_url }}">Continuar ese pago</a>
         </div>
     @endif
 
-    <form method="POST" action="{{ route('table.payment.store', ['table' => $table->token]) }}" data-submit-once data-payment-form>
+    <form method="POST" action="{{ $payUrl }}" data-submit-once data-payment-form>
         @csrf
         <input type="hidden" name="seen_own" value="{{ $ownDebt }}">
         <input type="hidden" name="seen_table" value="{{ $tableDebt }}">

@@ -52,4 +52,41 @@ return [
 
     'max_tip' => 1_000_000,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Pedidos para llevar
+    |--------------------------------------------------------------------------
+    |
+    | Horario de retiro por día (1 es lunes y 7 es domingo; null si está cerrado).
+    | Es independiente del texto de horarios que se muestra en el sitio.
+    |
+    */
+
+    'takeaway' => [
+        'hours' => [
+            1 => ['08:00', '20:00'],
+            2 => ['08:00', '20:00'],
+            3 => ['08:00', '20:00'],
+            4 => ['08:00', '20:00'],
+            5 => ['08:00', '20:00'],
+            6 => ['09:00', '20:00'],
+            7 => ['09:00', '14:00'],
+        ],
+
+        // Días sin retiros, como mes-día (todos los años) o año-mes-día (una sola vez).
+        'closed_dates' => ['12-25', '01-01'],
+        'slot_minutes' => 30,
+
+        // Lo que se prepara en el momento.
+        'preparation_minutes' => 20,
+        'kitchen_minutes_before' => 30,
+        'prepaid_days' => 7,
+        'payment_minutes' => 60,
+
+        // Encargos. La anticipación es también el tiempo con el que aparecen en la cocina.
+        'request_notice_hours' => 24,
+        'request_days' => 30,
+        'max_waiting_requests' => 3,
+    ],
+
 ];

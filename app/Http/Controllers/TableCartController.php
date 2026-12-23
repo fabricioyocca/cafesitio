@@ -26,7 +26,7 @@ class TableCartController extends Controller
         $guest = EnsureTableGuest::guest($request);
 
         if ($this->payments->isAvailable()) {
-            $this->payments->checkSession($guest->session);
+            $this->payments->checkAccount($guest->session);
         }
 
         return view('pages.table-cart', [

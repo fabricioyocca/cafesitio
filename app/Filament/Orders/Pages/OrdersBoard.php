@@ -3,8 +3,8 @@
 namespace App\Filament\Orders\Pages;
 
 use App\Enums\OrderStatus;
-use App\Enums\StaffRole;
 use App\Models\Order;
+use App\Services\OnlinePayments;
 use App\Services\OrderWorkflow;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -49,6 +49,9 @@ class OrdersBoard extends Page
      */
     public function checkForOrders(): void
     {
+        // What is paid beforehand reaches the kitchen when its payment is confirmed.
+        app(OnlinePayments::class)->checkRecent();
+
         $orderIds = $this->orderIdsToNotice();
 
         if (array_diff($orderIds, $this->knownOrderIds) !== []) {
@@ -83,9 +86,12 @@ class OrdersBoard extends Page
     protected function getViewData(): array
     {
         $orders = $this->activeOrders();
+        $user = auth()->user();
 
         return [
-            'user' => auth()->user(),
+            'user' => $user,
+            'requestsCount' => $user->servesTables() ? Order::query()->where('status', OrderStatus::Requested)->count() : 0,
+            'takeawaysUrl' => TakeawaysBoard::getUrl(),
             'columns' => collect(OrderStatus::active())->map(fn (OrderStatus $status): array => [
                 'status' => $status,
                 'orders' => $orders->where('status', $status),
@@ -116,22 +122,27 @@ class OrdersBoard extends Page
     private function activeOrders(): Collection
     {
         return Order::query()
-            ->whereIn('status', OrderStatus::active())
-            ->with(['items', 'guest.session.table'])
+            ->onBoard()
+            ->with(['items', 'guest.session.table', 'takeaway'])
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->sortBy(fn (Order $order): int => $order->dueAt()->getTimestamp());
     }
 
     /**
-     * The kitchen listens for new orders, and whoever serves the tables for finished ones.
+     * The kitchen listens for new orders, and whoever serves the tables for finished
+     * ones and for what customers ask for on request.
      *
      * @return list<int>
      */
     private function orderIdsToNotice(): array
     {
-        $role = auth()->user()->role;
-        $status = $role === StaffRole::Waiter || $role === StaffRole::Cashier ? OrderStatus::Ready : OrderStatus::New;
+        $user = auth()->user();
+        $status = $user->role?->servesTables() ? OrderStatus::Ready : OrderStatus::New;
+        $orders = Order::query()->onBoard()->where('status', $status)->pluck('id');
 
-        return Order::query()->where('status', $status)->orderBy('id')->pluck('id')->all();
+        return $user->servesTables()
+            ? $orders->merge(Order::query()->where('status', OrderStatus::Requested)->pluck('id'))->all()
+            : $orders->all();
     }
 }

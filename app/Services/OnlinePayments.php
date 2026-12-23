@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\TakeawayMode;
 use App\Exceptions\MercadoPagoException;
 use App\Exceptions\OnlinePaymentException;
 use App\Models\OnlineCheckout;
@@ -10,7 +12,12 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\TableGuest;
 use App\Models\TableSession;
+use App\Models\Takeaway;
 use App\Support\Money;
+use App\Support\PayableAccount;
+use Closure;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,7 +35,7 @@ class OnlinePayments
 
     private const RECENT_CHECK_KEY = 'online-payments-check';
 
-    public function __construct(private MercadoPagoClient $mercadoPago) {}
+    public function __construct(private MercadoPagoClient $mercadoPago, private PickupSchedule $schedule) {}
 
     public function isAvailable(): bool
     {
@@ -43,40 +50,45 @@ class OnlinePayments
      */
     public function start(TableGuest $guest, bool $wholeTable, int $tipCents, int $seenTotalCents): OnlineCheckout
     {
-        if (! $this->isAvailable()) {
-            throw new OnlinePaymentException('El pago con Mercado Pago no está disponible. Pedile la cuenta al personal.');
-        }
+        $table = $guest->session->table;
 
-        // Something paid moments ago must not be charged again.
-        $this->checkSession($guest->session);
+        return $this->begin(
+            $guest->session,
+            $guest,
+            fn (): Collection => ($wholeTable ? $guest->session->unpaidOrders() : $guest->unpaidOrders())->orderBy('orders.id')->get(),
+            $tipCents,
+            $seenTotalCents,
+            $this->publicUrl('table.payment.show', ['table' => $table->token]),
+        );
+    }
 
-        [$checkout, $replaced] = DB::transaction(fn (): array => $this->prepare($guest, $wholeTable, $tipCents, $seenTotalCents));
+    /**
+     * Prepare the payment of what has to be paid before preparing it.
+     *
+     * @throws OnlinePaymentException
+     */
+    public function startTakeaway(Takeaway $takeaway, int $tipCents, int $seenTotalCents): OnlineCheckout
+    {
+        return $this->begin(
+            $takeaway,
+            null,
+            fn (): Collection => $takeaway->unpaidOrders()->where('status', OrderStatus::AwaitingPayment)->get()->each($this->ensureItIsInTime(...)),
+            $tipCents,
+            $seenTotalCents,
+            $this->publicUrl('takeaway.payment.show', ['takeaway' => $takeaway->token]),
+        );
+    }
 
-        if ($replaced) {
-            $this->expire($replaced);
-        }
+    /**
+     * Whether a prepaid takeaway order can still be ready for its time. Whoever is paying
+     * gets a few minutes of grace over the time asked for when ordering.
+     */
+    public function isInTime(Order $order): bool
+    {
+        $earliestPickup = $this->schedule->earliest(TakeawayMode::Prepaid)->subMinutes(config('ordering.checkout_minutes'));
 
-        if ($checkout->payment_url) {
-            return $checkout;
-        }
-
-        try {
-            $preference = $this->mercadoPago->createPreference(
-                $checkout,
-                "Consumo {$guest->session->table->name()}",
-                $this->publicUrl('table.payment.show', ['table' => $guest->session->table->token]),
-                $this->publicUrl('mercadopago.webhook', ['source_news' => 'webhooks']),
-            );
-        } catch (MercadoPagoException $exception) {
-            $checkout->delete();
-            report($exception);
-
-            throw new OnlinePaymentException('Mercado Pago no respondió. Probá de nuevo en un momento o pedile la cuenta al personal.', previous: $exception);
-        }
-
-        $checkout->update(['preference_id' => $preference['id'], 'payment_url' => $preference['url']]);
-
-        return $checkout;
+        return $order->created_at->gte(now()->subMinutes(config('ordering.takeaway.payment_minutes')))
+            && ($order->pickup_at ? $order->pickup_at->gte($earliestPickup) : $this->schedule->isOpen());
     }
 
     /**
@@ -104,17 +116,17 @@ class OnlinePayments
     }
 
     /**
-     * Confirm every recent attempt of the table.
+     * Confirm every recent attempt of the account.
      */
-    public function checkSession(TableSession $session): void
+    public function checkAccount(PayableAccount $account): void
     {
-        foreach ($session->onlineCheckouts()->awaitingConfirmation()->get() as $checkout) {
+        foreach ($account->onlineCheckouts()->awaitingConfirmation()->get() as $checkout) {
             $this->check($checkout);
         }
     }
 
     /**
-     * Confirm what is being paid right now at any table. The staff screens call it every
+     * Confirm what is being paid right now. The staff screens call it every
      * few seconds, so all of them share one request and it is skipped when nobody is paying.
      */
     public function checkRecent(): void
@@ -144,7 +156,7 @@ class OnlinePayments
     }
 
     /**
-     * Process a notification. Only the identifier is taken from it.
+     * Process a notification, or look at a payment again. Only the identifier is trusted.
      *
      * @throws MercadoPagoException
      */
@@ -170,19 +182,73 @@ class OnlinePayments
     }
 
     /**
+     * @throws OnlinePaymentException
+     */
+    private function ensureItIsInTime(Order $order): void
+    {
+        if (! $this->isInTime($order)) {
+            throw new OnlinePaymentException('Ya no llegamos a tener listo este pedido para esa hora. Armalo de nuevo y elegí otro horario.');
+        }
+    }
+
+    /**
+     * @param  Closure(): Collection<int, Order>  $findOrders
+     *
+     * @throws OnlinePaymentException
+     */
+    private function begin(PayableAccount&Model $account, ?TableGuest $guest, Closure $findOrders, int $tipCents, int $seenTotalCents, ?string $returnUrl): OnlineCheckout
+    {
+        if (! $this->isAvailable()) {
+            throw new OnlinePaymentException('El pago con Mercado Pago no está disponible. Consultá al personal.');
+        }
+
+        // Something paid moments ago must not be charged again.
+        $this->checkAccount($account);
+
+        [$checkout, $replaced] = DB::transaction(fn (): array => $this->prepare($account, $guest, $findOrders, $tipCents, $seenTotalCents));
+
+        if ($replaced) {
+            $this->expire($replaced);
+        }
+
+        if ($checkout->payment_url) {
+            return $checkout;
+        }
+
+        try {
+            $preference = $this->mercadoPago->createPreference(
+                $checkout,
+                "Consumo {$account->accountName()}",
+                $returnUrl,
+                $this->publicUrl('mercadopago.webhook', ['source_news' => 'webhooks']),
+            );
+        } catch (MercadoPagoException $exception) {
+            $checkout->delete();
+            report($exception);
+
+            throw new OnlinePaymentException('Mercado Pago no respondió. Probá de nuevo en un momento o consultá al personal.', previous: $exception);
+        }
+
+        $checkout->update(['preference_id' => $preference['id'], 'payment_url' => $preference['url']]);
+
+        return $checkout;
+    }
+
+    /**
+     * @param  Closure(): Collection<int, Order>  $findOrders
      * @return array{OnlineCheckout, ?OnlineCheckout} The attempt to pay, and the previous one it replaces.
      *
      * @throws OnlinePaymentException
      */
-    private function prepare(TableGuest $guest, bool $wholeTable, int $tipCents, int $seenTotalCents): array
+    private function prepare(PayableAccount&Model $account, ?TableGuest $guest, Closure $findOrders, int $tipCents, int $seenTotalCents): array
     {
-        $session = TableSession::query()->lockForUpdate()->findOrFail($guest->table_session_id);
+        $account = $account->newQuery()->lockForUpdate()->findOrFail($account->getKey());
 
-        if (! $session->is_open) {
-            throw new OnlinePaymentException('La mesa ya está cerrada. Consultá al personal.');
+        if (! $account->acceptsPayments()) {
+            throw new OnlinePaymentException('Esta cuenta ya está cerrada. Consultá al personal.');
         }
 
-        $orders = ($wholeTable ? $session->unpaidOrders() : $guest->unpaidOrders())->orderBy('orders.id')->get();
+        $orders = $findOrders();
         $amountCents = $orders->sum(fn (Order $order): int => Money::toCents($order->total));
 
         if ($orders->isEmpty() || $amountCents !== $seenTotalCents) {
@@ -190,13 +256,13 @@ class OnlinePayments
         }
 
         $orderIds = $orders->modelKeys();
-        $active = $session->onlineCheckouts()->active()->get();
+        $active = $account->onlineCheckouts()->active()->get();
 
-        if ($active->contains(fn (OnlineCheckout $checkout): bool => $checkout->table_guest_id !== $guest->id && $checkout->includesAnyOf($orderIds))) {
+        if ($active->contains(fn (OnlineCheckout $checkout): bool => $checkout->table_guest_id !== $guest?->id && $checkout->includesAnyOf($orderIds))) {
             throw new OnlinePaymentException('Otra persona de la mesa está pagando esta cuenta en este momento. Probá en unos minutos.');
         }
 
-        $previous = $active->firstWhere('table_guest_id', $guest->id);
+        $previous = $active->firstWhere('table_guest_id', $guest?->id);
 
         if ($previous?->payment_url && $previous->order_ids === $orderIds && Money::toCents($previous->tip) === $tipCents) {
             return [$previous, null];
@@ -204,9 +270,9 @@ class OnlinePayments
 
         $previous?->update(['expires_at' => now()]);
 
-        return [$session->onlineCheckouts()->create([
+        return [$account->onlineCheckouts()->create([
             'reference' => (string) Str::uuid(),
-            'table_guest_id' => $guest->id,
+            'table_guest_id' => $guest?->id,
             'order_ids' => $orderIds,
             'amount' => Money::fromCents($amountCents),
             'tip' => Money::fromCents($tipCents),
@@ -236,14 +302,14 @@ class OnlinePayments
 
     /**
      * The money is already in the account, so it is always recorded. When it does not match
-     * what the table owes, for example because somebody paid twice, the cashier is told.
+     * what is owed, for example because somebody paid twice, the cashier is told.
      *
      * @param  array<string, mixed>  $data
      */
     private function record(OnlineCheckout $checkout, array $data): void
     {
         DB::transaction(function () use ($checkout, $data): void {
-            $session = TableSession::query()->lockForUpdate()->findOrFail($checkout->table_session_id);
+            $account = $checkout->account()->newQuery()->lockForUpdate()->findOrFail($checkout->account()->getKey());
 
             if (Payment::query()->where('external_id', (string) $data['id'])->exists()) {
                 return;
@@ -252,11 +318,11 @@ class OnlinePayments
             $paidCents = Money::toCents($data['transaction_amount'] ?? 0);
             $isExpectedAmount = ($data['currency_id'] ?? null) === 'ARS' && $paidCents === $checkout->totalCents();
             $orders = $isExpectedAmount
-                ? $session->unpaidOrders()->whereKey($checkout->order_ids)->lockForUpdate()->get()
+                ? $account->unpaidOrders()->whereKey($checkout->order_ids)->lockForUpdate()->get()
                 : Order::query()->whereKey([])->get();
             $extraCents = Money::toCents($checkout->amount) - $orders->sum(fn (Order $order): int => Money::toCents($order->total));
 
-            $payment = $session->payments()->create([
+            $payment = $account->payments()->create([
                 'business_date' => now(config('ordering.timezone'))->toDateString(),
                 'method' => PaymentMethod::MercadoPago,
                 'amount' => $isExpectedAmount ? $checkout->amount : Money::fromCents($paidCents),
@@ -271,6 +337,10 @@ class OnlinePayments
             ]);
 
             Order::query()->whereKey($orders->modelKeys())->update(['payment_id' => $payment->id]);
+            $orders->where('status', OrderStatus::AwaitingPayment)->each(fn (Order $order): bool => $order->update([
+                'status' => OrderStatus::New,
+                'kitchen_at' => $this->schedule->kitchenTime($order->pickup_at, $order->takeaway_mode),
+            ]));
 
             if ($payment->review_note) {
                 Log::warning('An online payment needs to be reviewed.', ['payment' => $payment->id]);
@@ -287,6 +357,11 @@ class OnlinePayments
                 return;
             }
 
+            // What had to be paid beforehand is not prepared without its payment.
+            $payment->orders()
+                ->where('takeaway_mode', TakeawayMode::Prepaid)
+                ->whereIn('status', OrderStatus::active())
+                ->update(['status' => OrderStatus::Cancelled, 'cancel_reason' => 'Se devolvió el pago']);
             $payment->orders()->update(['payment_id' => null]);
             $payment->update([
                 'voided_at' => now(),

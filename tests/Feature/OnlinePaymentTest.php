@@ -150,7 +150,7 @@ class OnlinePaymentTest extends TestCase
         Http::fake(['*' => Http::response(['message' => 'internal_error'], 500)]);
 
         $this->pay($guest, ['seen_own' => 700000, 'seen_table' => 700000])
-            ->assertSessionHas('payment_error', 'Mercado Pago no respondió. Probá de nuevo en un momento o pedile la cuenta al personal.');
+            ->assertSessionHas('payment_error', 'Mercado Pago no respondió. Probá de nuevo en un momento o consultá al personal.');
 
         $this->assertDatabaseEmpty('online_checkouts');
     }

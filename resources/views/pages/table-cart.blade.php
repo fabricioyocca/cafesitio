@@ -8,7 +8,6 @@
 
 @php
     $cartTotal = $lines->sum(fn (CartLine $line): int => $line->totalCents());
-    $maxQuantity = config('ordering.max_quantity');
 @endphp
 
 @section('content')
@@ -33,22 +32,7 @@
                 <section aria-labelledby="cart-title">
                     <h2 class="order-page__subtitle" id="cart-title">Para enviar</h2>
                     @foreach ($lines as $line)
-                        <x-order-line :name="$line->product->name" :quantity="$line->quantity" :removed="$line->removedIngredients()" :extras="$line->extras()" :note="$line->note" :total-cents="$line->totalCents()">
-                            <div class="order-line__actions">
-                                <form class="stepper" method="POST" action="{{ route('table.cart.update', ['table' => $table->token, 'line' => $line->key]) }}">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button type="submit" name="quantity" value="{{ $line->quantity - 1 }}" aria-label="Quitar uno de {{ $line->product->name }}" @disabled($line->quantity <= 1)>−</button>
-                                    <span aria-hidden="true">{{ $line->quantity }}</span>
-                                    <button type="submit" name="quantity" value="{{ $line->quantity + 1 }}" aria-label="Sumar uno de {{ $line->product->name }}" @disabled($line->quantity >= $maxQuantity)>+</button>
-                                </form>
-                                <form method="POST" action="{{ route('table.cart.destroy', ['table' => $table->token, 'line' => $line->key]) }}">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="text-button" type="submit">Eliminar<span class="sr-only"> {{ $line->product->name }}</span></button>
-                                </form>
-                            </div>
-                        </x-order-line>
+                        <x-cart-line :line="$line" :update-url="route('table.cart.update', ['table' => $table->token, 'line' => $line->key])" :destroy-url="route('table.cart.destroy', ['table' => $table->token, 'line' => $line->key])" />
                     @endforeach
 
                     <form method="POST" action="{{ route('table.order.store', ['table' => $table->token]) }}" data-submit-once>
@@ -85,7 +69,7 @@
                     <p class="notice notice--error" role="alert">{{ session('payment_error') }}</p>
                 @endif
                 @if ($canPayOnline && $tableDebt > 0)
-                    <x-online-payment :table="$table" :own-debt="$ownDebt" :table-debt="$tableDebt" :active-checkout="$activeCheckout" />
+                    <x-online-payment :pay-url="route('table.payment.store', ['table' => $table->token])" :check-url="route('table.payment.show', ['table' => $table->token])" :own-debt="$ownDebt" :table-debt="$tableDebt" :active-checkout="$activeCheckout" />
                 @endif
             </div>
         </div>

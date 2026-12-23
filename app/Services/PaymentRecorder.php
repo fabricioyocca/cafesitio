@@ -6,10 +6,11 @@ use App\Enums\PaymentMethod;
 use App\Exceptions\PaymentCannotBeRecordedException;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Models\TableSession;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\PayableAccount;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -27,28 +28,28 @@ class PaymentRecorder
      * @throws AuthorizationException
      * @throws PaymentCannotBeRecordedException
      */
-    public function record(TableSession $session, array $orderIds, PaymentMethod $method, int $tipCents, User $receivedBy): Payment
+    public function record(PayableAccount&Model $account, array $orderIds, PaymentMethod $method, int $tipCents, User $receivedBy): Payment
     {
         Gate::forUser($receivedBy)->authorize('create', Payment::class);
 
-        return DB::transaction(function () use ($session, $orderIds, $method, $tipCents, $receivedBy): Payment {
-            $session = TableSession::query()->lockForUpdate()->findOrFail($session->id);
+        return DB::transaction(function () use ($account, $orderIds, $method, $tipCents, $receivedBy): Payment {
+            $account = $account->newQuery()->lockForUpdate()->findOrFail($account->getKey());
 
-            if (! $session->is_open) {
-                throw new PaymentCannotBeRecordedException('La mesa ya está cerrada.');
+            if (! $account->acceptsPayments()) {
+                throw new PaymentCannotBeRecordedException('La cuenta ya está cerrada.');
             }
 
             if ($orderIds === [] || $tipCents < 0) {
                 throw new PaymentCannotBeRecordedException('No hay nada para cobrar.');
             }
 
-            $orders = $session->unpaidOrders()->whereKey($orderIds)->lockForUpdate()->get();
+            $orders = $account->unpaidOrders()->whereKey($orderIds)->lockForUpdate()->get();
 
             if ($orders->count() !== count(array_unique($orderIds))) {
                 throw new PaymentCannotBeRecordedException('La cuenta cambió mientras cobrabas. Volvé a abrir el cobro para ver el total actual.');
             }
 
-            $payment = $session->payments()->create([
+            $payment = $account->payments()->create([
                 'business_date' => now(config('ordering.timezone'))->toDateString(),
                 'method' => $method,
                 'amount' => Money::fromCents($orders->sum(fn (Order $order): int => Money::toCents($order->total))),
@@ -64,7 +65,7 @@ class PaymentRecorder
 
     /**
      * Undo a payment recorded by mistake: its orders are unpaid again. Returns false when
-     * it was already voided or the table is closed, since the debt could not be charged.
+     * it was already voided or the account is closed, since the debt could not be charged.
      * Online payments are refunded in Mercado Pago, which then tells us.
      *
      * @throws AuthorizationException
@@ -74,10 +75,10 @@ class PaymentRecorder
         Gate::forUser($voidedBy)->authorize('void', $payment);
 
         return DB::transaction(function () use ($payment, $reason, $voidedBy): bool {
-            $session = TableSession::query()->lockForUpdate()->findOrFail($payment->table_session_id);
             $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+            $account = $payment->account()->newQuery()->lockForUpdate()->findOrFail($payment->account()->getKey());
 
-            if (! $session->is_open || $payment->isVoided() || $payment->isOnline()) {
+            if (! $account->acceptsPayments() || $payment->isVoided() || $payment->isOnline()) {
                 return false;
             }
 

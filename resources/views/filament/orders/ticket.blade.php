@@ -54,7 +54,7 @@
 
         <section class="ticket__section">
             <h1 class="ticket__title">Ticket {{ $payment->ticketNumber() }}</h1>
-            <p>{{ $payment->session->table->name() }} · {{ $payment->created_at->timezone(config('ordering.timezone'))->format('d/m/Y H:i') }}</p>
+            <p>{{ $payment->account()->accountName() }}@if ($payment->takeaway) · {{ $payment->orders->map->displayNumber()->join(', ') }}@endif · {{ $payment->created_at->timezone(config('ordering.timezone'))->format('d/m/Y H:i') }}</p>
         </section>
 
         @if ($ordersByGuest->isNotEmpty())

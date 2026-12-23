@@ -4,7 +4,7 @@ import { initReveals } from './animations/reveal.js';
 import { initHeroWordmark } from './components/hero-wordmark.js';
 import { initLightbox } from './components/lightbox.js';
 import { initMenuFilter } from './components/menu-filter.js';
-import { initPaymentTotal, initProductTotal, initSubmitOnce } from './components/order-forms.js';
+import { initConditionalFields, initPaymentTotal, initProductTotal, initSubmitOnce } from './components/order-forms.js';
 import { initSiteNav } from './components/site-nav.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -36,6 +36,8 @@ const paymentForm = document.querySelector('[data-payment-form]');
 if (paymentForm) {
     initPaymentTotal(paymentForm);
 }
+
+document.querySelectorAll('[data-shown-when]').forEach(initConditionalFields);
 
 const singleSubmitForms = [...document.querySelectorAll('[data-submit-once]')];
 if (singleSubmitForms.length) {

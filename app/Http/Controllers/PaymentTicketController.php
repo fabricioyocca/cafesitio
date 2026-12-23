@@ -14,7 +14,7 @@ class PaymentTicketController extends Controller
 {
     public function __invoke(Payment $payment): View
     {
-        $payment->load(['session.table', 'orders.items', 'orders.guest']);
+        $payment->load(['session.table', 'takeaway', 'orders.items', 'orders.guest']);
 
         return view('filament.orders.ticket', [
             'payment' => $payment,

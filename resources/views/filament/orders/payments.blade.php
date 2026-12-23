@@ -18,7 +18,7 @@
                 @forelse ($payments as $payment)
                     <li class="payment @if ($payment->isVoided()) payment--voided @endif" wire:key="payment-{{ $payment->id }}">
                         <div>
-                            <p class="payment__title">{{ $payment->session->table->name() }}@if ($payment->orders->isNotEmpty()) · {{ $payment->orders->pluck('guest')->unique('id')->pluck('name')->join(', ') }}@endif</p>
+                            <p class="payment__title">{{ $payment->account()->accountName() }}@if ($payment->orders->isNotEmpty()) · {{ $payment->takeaway ? $payment->orders->map->displayNumber()->join(', ') : $payment->orders->pluck('guest')->unique('id')->pluck('name')->join(', ') }}@endif</p>
                             <p class="payment__meta">
                                 {{ $payment->created_at->timezone($timezone)->format('H:i') }} · {{ $payment->method->getLabel() }}@if ($payment->isOnline()) · Desde el celular · Operación {{ $payment->external_id }}@elseif ($payment->receivedBy) · Cobró {{ $payment->receivedBy->name }}@endif
                             </p>
@@ -35,7 +35,9 @@
                                 <p class="payment__meta">Propina {{ Money::format($payment->tipCents()) }}</p>
                             @endif
                             <a class="payment__ticket" href="{{ route('filament.pedidos.payments.ticket', $payment) }}" target="_blank" rel="noopener">Ver ticket</a>
-                            @if (! $payment->isVoided() && ! $payment->isOnline() && $payment->session->is_open)
+                            @if (! $payment->isVoided() && $payment->isOnline())
+                                {{ ($this->recheckPaymentAction)(['payment' => $payment->id]) }}
+                            @elseif (! $payment->isVoided() && $payment->account()->acceptsPayments())
                                 {{ ($this->voidPaymentAction)(['payment' => $payment->id]) }}
                             @endif
                         </div>

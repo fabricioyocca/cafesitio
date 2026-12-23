@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Enums\TakeawayMode;
 use App\Filament\Forms\ImageUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -52,6 +53,13 @@ class ProductForm
                             ->numeric()
                             ->default(0)
                             ->helperText('También podés reordenar arrastrando en el listado.'),
+                        Select::make('takeaway_mode')
+                            ->label('Para llevar')
+                            ->options(TakeawayMode::class)
+                            ->default(TakeawayMode::Prepaid)
+                            ->selectablePlaceholder(false)
+                            ->required()
+                            ->columnSpanFull(),
                     ]),
                 Section::make('Imagen y visibilidad')
                     ->columnSpan(1)
@@ -66,7 +74,7 @@ class ProductForm
                         Toggle::make('is_active')->label('Activo (visible en la carta)')->default(true),
                     ]),
                 Section::make('Personalización')
-                    ->description('Lo que el cliente puede cambiar cuando pide desde la mesa. Además siempre puede escribir una aclaración.')
+                    ->description('Lo que el cliente puede cambiar cuando pide desde la mesa o para llevar. Además siempre puede escribir una aclaración.')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([

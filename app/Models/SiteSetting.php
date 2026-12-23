@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Single-row table with the site's general settings.
  */
-#[Fillable(['tagline', 'logo', 'phone', 'whatsapp', 'email', 'address', 'city', 'map_query', 'hours', 'socials'])]
+#[Fillable(['tagline', 'logo', 'phone', 'whatsapp', 'email', 'address', 'city', 'map_query', 'hours', 'socials', 'accepts_takeaway'])]
 class SiteSetting extends Model
 {
     /** @use HasFactory<SiteSettingFactory> */
@@ -26,6 +26,7 @@ class SiteSetting extends Model
         return [
             'hours' => 'array',
             'socials' => 'array',
+            'accepts_takeaway' => 'boolean',
         ];
     }
 

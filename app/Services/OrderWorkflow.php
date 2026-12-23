@@ -17,7 +17,8 @@ class OrderWorkflow
     /**
      * Move the order if it is still in the status the person saw on their screen.
      * Returns false when somebody else changed it first. A paid order cannot be
-     * cancelled, because the money would stay without anything behind it.
+     * cancelled, because the money would stay without anything behind it, and takeaway
+     * orders are not handed over until they are paid.
      *
      * @throws AuthorizationException
      */
@@ -33,6 +34,9 @@ class OrderWorkflow
             ->whereKey($order->id)
             ->where('status', $from)
             ->when($to === OrderStatus::Cancelled, fn (Builder $query): Builder => $query->whereNull('payment_id'))
+            ->when($to === OrderStatus::Delivered, fn (Builder $query): Builder => $query->where(
+                fn (Builder $query): Builder => $query->whereNull('takeaway_id')->orWhereNotNull('payment_id'),
+            ))
             ->update(['status' => $to, 'status_changed_at' => now(), 'status_changed_by' => $user->id]) === 1;
     }
 }

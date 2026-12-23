@@ -8,10 +8,9 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Pages reached from a table's QR code. The token in the URL is kept away from
- * search engines, shared caches and other sites, and inactive tables do not exist.
+ * Pages reached from a table's QR code. Inactive tables do not exist.
  */
-class PrivateTablePage
+class PrivateTablePage extends PrivatePage
 {
     /**
      * Handle an incoming request.
@@ -23,12 +22,6 @@ class PrivateTablePage
         $table = $request->route('table');
         abort_unless($table instanceof DiningTable && $table->is_active, 404);
 
-        $response = $next($request);
-
-        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
-        $response->headers->set('Referrer-Policy', 'same-origin');
-        $response->headers->set('Cache-Control', 'no-store, private');
-
-        return $response;
+        return parent::handle($request, $next);
     }
 }
