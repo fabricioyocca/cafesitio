@@ -2,8 +2,12 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Resources\DiningTables\DiningTableResource;
+use App\Http\Controllers\BranchChooserController;
 use App\Http\Controllers\PaymentTicketController;
-use App\Models\Payment;
+use App\Http\Controllers\QrPrintController;
+use App\Models\Branch;
+use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -25,7 +29,8 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
- * Panel used during service by the kitchen, the waiters and the cashier.
+ * Panel used during service by the kitchen, the waiters and the cashier. Each branch has its
+ * own, at /pedidos/{branch}.
  */
 class OrdersPanelProvider extends PanelProvider
 {
@@ -54,11 +59,19 @@ class OrdersPanelProvider extends PanelProvider
                     ->visible(fn (): bool => auth()->user()->is_admin)
                     ->sort(100),
             ])
+            ->tenant(Branch::class, slugAttribute: 'slug')
+            ->tenantMenu(fn (): bool => Filament::getTenant() !== null)
             ->authenticatedRoutes(function (): void {
-                Route::get('/cobros/{payment}/ticket', PaymentTicketController::class)
-                    ->can('viewAny', Payment::class)
-                    ->name('payments.ticket');
+                Route::get('/elegir', [BranchChooserController::class, 'show'])->name('branches');
             })
+            ->authenticatedTenantRoutes(function (): void {
+                Route::get('/cobros/{payment}/ticket', PaymentTicketController::class)->whereNumber('payment')->name('payments.ticket');
+                Route::get('/qr/mesas', [QrPrintController::class, 'tables'])->name('qr.tables');
+                Route::get('/qr/mesas/{table}', [QrPrintController::class, 'table'])->whereNumber('table')->name('qr.table');
+                Route::get('/qr/carta', [QrPrintController::class, 'menu'])->name('qr.menu');
+            })
+            ->resources([DiningTableResource::class])
+            ->discoverResources(in: app_path('Filament/Orders/Resources'), for: 'App\Filament\Orders\Resources')
             ->discoverPages(in: app_path('Filament/Orders/Pages'), for: 'App\Filament\Orders\Pages')
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => Blade::render("@vite('resources/css/orders-panel.css')"))
             ->middleware([

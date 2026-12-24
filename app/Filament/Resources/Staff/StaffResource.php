@@ -2,25 +2,30 @@
 
 namespace App\Filament\Resources\Staff;
 
-use App\Enums\StaffRole;
+use App\Filament\Forms\AssignmentFields;
+use App\Filament\Forms\PersonFields;
 use App\Filament\Resources\Staff\Pages\ManageStaff;
+use App\Models\Branch;
+use App\Models\BranchAssignment;
 use App\Models\User;
 use BackedEnum;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Validation\Rules\Password;
 use UnitEnum;
 
 /**
- * People who use the orders panel. Administrators are left out on purpose: they are
+ * People who use the orders panel, in any branch. Nobody is deleted, so what they did keeps
+ * their name: they are deactivated. Administrators are left out on purpose: they are
  * only created or changed with `php artisan make:admin-user`.
  */
 class StaffResource extends Resource
@@ -48,38 +53,37 @@ class StaffResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('is_admin', false);
+        return parent::getEloquentQuery()->where('is_admin', false)->with('assignments.branch');
     }
 
     public static function form(Schema $schema): Schema
     {
         return $schema
             ->components([
-                TextInput::make('name')->label('Nombre')->required()->maxLength(80),
-                TextInput::make('email')
-                    ->label('Email')
-                    ->email()
-                    ->required()
-                    ->maxLength(255)
-                    ->unique()
-                    ->dehydrateStateUsing(fn (string $state): string => mb_strtolower(trim($state))),
-                Select::make('role')
-                    ->label('Rol')
-                    ->options(StaffRole::class)
-                    ->required()
-                    ->native(false)
-                    ->helperText('Cocina prepara los pedidos. Mozo abre mesas y entrega. Caja además cancela pedidos y cierra mesas.'),
-                TextInput::make('password')
-                    ->label('Contraseña')
-                    ->password()
-                    ->revealable()
-                    ->autocomplete('new-password')
-                    ->rule(Password::min(12)->letters()->numbers())
+                PersonFields::name(),
+                PersonFields::email()->unique(),
+                PersonFields::password()
                     ->required(fn (string $operation): bool => $operation === 'create')
                     ->dehydrated(fn (?string $state): bool => filled($state))
                     ->helperText(fn (string $operation): string => $operation === 'create'
                         ? 'Al menos 12 caracteres, con letras y números.'
                         : 'Dejala vacía para no cambiarla.'),
+                Toggle::make('is_active')
+                    ->label('Trabaja en MANINA')
+                    ->helperText('Si lo apagás pierde el acceso a todas las sucursales, y lo que hizo queda registrado.')
+                    ->default(true),
+                Repeater::make('assignments')
+                    ->label('Dónde trabaja')
+                    ->relationship()
+                    ->schema([
+                        Select::make('branch_id')->label('Sucursal')->options(fn (): array => Branch::query()->orderBy('name')->pluck('name', 'id')->all())->required()->native(false),
+                        ...AssignmentFields::make(),
+                    ])
+                    ->columns(2)
+                    ->defaultItems(1)
+                    ->reorderable(false)
+                    ->addActionLabel('Agregar otra sucursal u otro horario')
+                    ->columnSpanFull(),
             ]);
     }
 
@@ -90,16 +94,30 @@ class StaffResource extends Resource
             ->columns([
                 TextColumn::make('name')->label('Nombre')->searchable()->sortable(),
                 TextColumn::make('email')->label('Email')->searchable(),
-                TextColumn::make('role')->label('Rol')->badge()->placeholder('Sin acceso'),
+                TextColumn::make('assignments')
+                    ->label('Dónde trabaja')
+                    ->state(fn (User $record): array => $record->assignments
+                        ->reject(fn (BranchAssignment $assignment): bool => $assignment->hasEnded())
+                        ->map(fn (BranchAssignment $assignment): string => "{$assignment->branch->name} · {$assignment->role->getLabel()} · {$assignment->schedule()}")
+                        ->values()
+                        ->all())
+                    ->listWithLineBreaks()
+                    ->placeholder('Sin sucursal'),
+                IconColumn::make('is_active')->label('Activo')->boolean(),
+            ])
+            ->filters([
+                SelectFilter::make('branch')
+                    ->label('Sucursal')
+                    ->options(fn (): array => Branch::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data): Builder => $query->when($data['value'], fn (Builder $query, string $id): Builder => $query->whereRelation('assignments', 'branch_id', $id))),
             ])
             ->recordActions([
                 EditAction::make()->using(fn (User $record, array $data): User => self::save($record, $data)),
-                DeleteAction::make()->modalDescription('La persona pierde el acceso al panel de pedidos.'),
             ]);
     }
 
     /**
-     * The role is not mass assignable, so it is only written from here.
+     * Whether they are active is not mass assignable, so it is only written from here.
      *
      * @param  array<string, mixed>  $data
      */

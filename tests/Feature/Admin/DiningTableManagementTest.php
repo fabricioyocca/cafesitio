@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Filament\Resources\DiningTables\Pages\ManageDiningTables;
+use App\Models\Branch;
 use App\Models\DiningTable;
 use App\Models\TableSession;
 use App\Models\User;
@@ -18,7 +19,7 @@ class DiningTableManagementTest extends AdminTestCase
     {
         foreach ([1, 2] as $number) {
             Livewire::test(ManageDiningTables::class)
-                ->callAction(CreateAction::class, ['number' => $number, 'sector' => 'Salón', 'is_active' => true])
+                ->callAction(CreateAction::class, ['branch_id' => $this->branch()->id, 'number' => $number, 'sector' => 'Salón', 'is_active' => true])
                 ->assertHasNoFormErrors();
         }
 
@@ -27,13 +28,25 @@ class DiningTableManagementTest extends AdminTestCase
         $tokens->each(fn (string $token) => $this->assertSame(24, strlen($token)));
     }
 
+    public function test_branches_can_repeat_table_numbers(): void
+    {
+        DiningTable::factory()->create(['number' => 4]);
+        $other = Branch::factory()->create();
+
+        Livewire::test(ManageDiningTables::class)
+            ->callAction(CreateAction::class, ['branch_id' => $other->id, 'number' => 4, 'sector' => 'Salón', 'is_active' => true])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(1, $other->diningTables()->count());
+    }
+
     public function test_table_number_cannot_be_repeated_in_another_sector(): void
     {
         DiningTable::factory()->create(['number' => 4, 'sector' => 'Salón']);
 
         Livewire::test(ManageDiningTables::class)
-            ->callAction(CreateAction::class, ['number' => 4, 'sector' => 'Vereda'])
-            ->assertHasFormErrors(['number' => 'Ya existe una mesa con ese número.']);
+            ->callAction(CreateAction::class, ['branch_id' => $this->branch()->id, 'number' => 4, 'sector' => 'Vereda'])
+            ->assertHasFormErrors(['number' => 'Ya existe una mesa con ese número en la sucursal.']);
 
         $this->assertDatabaseCount('dining_tables', 1);
     }

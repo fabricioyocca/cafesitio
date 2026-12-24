@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\OrderCannotBePlacedException;
+use App\Models\Branch;
 use App\Models\Order;
 use App\Models\TableGuest;
 use App\Models\TableSession;
@@ -65,7 +66,8 @@ class OrderPlacer
     }
 
     /**
-     * Two orders placed at once can compute the same number: the second one tries again.
+     * Orders of a branch are numbered one at a time. The unique index has the last word, for
+     * databases that cannot lock a row: whoever arrives second tries again.
      *
      * @param  Closure(): Order  $create
      */
@@ -73,7 +75,7 @@ class OrderPlacer
     {
         return retry(
             self::NUMBER_ATTEMPTS,
-            fn (): Order => DB::transaction($create),
+            fn (): Order => DB::transaction($create, attempts: self::NUMBER_ATTEMPTS),
             when: fn (\Throwable $exception): bool => $exception instanceof UniqueConstraintViolationException,
         );
     }
@@ -124,11 +126,12 @@ class OrderPlacer
     private function store(TableGuest $guest, Collection $lines, ?User $takenBy = null): Order
     {
         $businessDate = now(config('ordering.timezone'))->toDateString();
+        $branch = Branch::query()->lockForUpdate()->findOrFail($guest->session->branch_id);
 
         $order = Order::query()->create([
             'table_guest_id' => $guest->id,
             'business_date' => $businessDate,
-            'number' => Order::query()->whereDate('business_date', $businessDate)->max('number') + 1,
+            'number' => Order::query()->whereBelongsTo($branch)->onDate($businessDate)->max('number') + 1,
             'total' => Money::fromCents($lines->sum(fn (CartLine $line): int => $line->totalCents())),
             'taken_by' => $takenBy?->id,
         ]);

@@ -8,6 +8,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 #[Signature('sitio:revisar')]
 #[Description('Revisa si está todo listo para abrir el sitio al público')]
@@ -24,6 +25,7 @@ class ReviewSite extends Command
         $checks = [
             ['Modo producción', app()->isProduction(), 'Poné APP_ENV=production.'],
             ['Errores ocultos para el público', ! config('app.debug'), 'Poné APP_DEBUG=false.'],
+            ['Base de datos MySQL', DB::connection()->getDriverName() !== 'sqlite', 'Corré php artisan base:pasar-a-mysql.'],
             ['Dominio con https', $isHttps, 'Poné en APP_URL el dominio final, con https.'],
             ['Sesiones solo por https', config('session.secure') === true, 'Poné SESSION_SECURE_COOKIE=true.'],
             ['Cobros con Mercado Pago', filled(config('services.mercadopago.access_token')), 'Falta MP_ACCESS_TOKEN.'],

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Models\Concerns\BelongsToBranch;
 use App\Support\PayableAccount;
 use Database\Factories\TakeawayFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Takeaway extends Model implements PayableAccount
 {
     /** @use HasFactory<TakeawayFactory> */
-    use HasFactory, Prunable;
+    use BelongsToBranch, HasFactory, Prunable;
 
     /**
      * @return array<string, string>

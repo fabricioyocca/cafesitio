@@ -766,6 +766,10 @@ button { font: inherit; color: inherit; }
 .table-calls { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; scroll-margin-top: 6rem; }
 .table-calls .notice { flex: 1 1 100%; margin: 0; }
 .table-calls__button { min-height: 2.75rem; padding: 0 1.25rem; border: 1px solid var(--ink); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.branch-list { display: grid; gap: .75rem; max-width: 36rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+.branch-list__item { display: grid; gap: .25rem; padding: 1.25rem 1.5rem; border: 1px solid currentColor; border-radius: .5rem; }
+.branch-list__item:hover { background: var(--ink); color: var(--paper); }
+.branch-list__name { font-family: var(--serif); font-size: 1.6rem; line-height: 1.15; }
 .table-calls__bill { flex: 0 1 auto; }
 .table-calls__bill[open] { flex: 1 1 100%; }
 .table-calls__bill summary { display: inline-flex; align-items: center; list-style: none; }

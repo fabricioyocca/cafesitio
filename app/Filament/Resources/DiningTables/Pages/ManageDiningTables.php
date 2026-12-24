@@ -19,12 +19,12 @@ class ManageDiningTables extends ManageRecords
                 ->label('QR de la carta')
                 ->icon(Heroicon::OutlinedBookOpen)
                 ->color('gray')
-                ->url(route('filament.admin.qr.menu'), shouldOpenInNewTab: true),
+                ->url(DiningTableResource::qrUrl('qr.menu'), shouldOpenInNewTab: true),
             Action::make('printAllQrs')
                 ->label('Imprimir todos')
                 ->icon(Heroicon::OutlinedPrinter)
                 ->color('gray')
-                ->url(route('filament.admin.qr.tables'), shouldOpenInNewTab: true),
+                ->url(DiningTableResource::qrUrl('qr.tables'), shouldOpenInNewTab: true),
             CreateAction::make(),
         ];
     }

@@ -14,7 +14,6 @@ use App\Models\TableSession;
 use App\Models\User;
 use App\Services\OrderPlacer;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -32,7 +31,7 @@ class TakeOrderTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
         $this->session = TableSession::factory()->create();
         $this->product = Product::factory()->create(['name' => 'Tostado', 'price' => 4000]);
     }
@@ -62,7 +61,7 @@ class TakeOrderTest extends TestCase
         $this->takeOrder(['guest' => "guest-{$guest->id}", 'items' => [['product_id' => $this->product->id, 'quantity' => 1]]])->assertHasNoActionErrors();
 
         $this->assertSame($guest->id, Order::query()->sole()->table_guest_id);
-        $this->assertSame($cart, $guest->refresh()->cart);
+        $this->assertEquals($cart, $guest->refresh()->cart);
     }
 
     public function test_account_of_another_table_cannot_be_used(): void

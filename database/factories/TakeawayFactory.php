@@ -19,6 +19,7 @@ class TakeawayFactory extends Factory
     public function definition(): array
     {
         return [
+            'branch_id' => BranchFactory::sharedId(...),
             'token' => Str::random(40),
             'name' => fake()->firstName(),
             'phone' => '3854123456',

@@ -3,14 +3,19 @@
 namespace App\Models;
 
 use App\Enums\PaymentMethod;
+use App\Models\Concerns\BelongsToBranch;
+use App\Support\CurrentBranch;
 use App\Support\Money;
 use App\Support\PayableAccount;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,7 +27,7 @@ use Illuminate\Support\Collection;
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
-    use HasFactory;
+    use BelongsToBranch, HasFactory;
 
     /**
      * @return array<string, string>
@@ -86,6 +91,17 @@ class Payment extends Model
     public function otherParts(): HasMany
     {
         return $this->hasMany(self::class, 'split_of')->orderBy('id');
+    }
+
+    /**
+     * Printable ticket, in the panel of its branch.
+     */
+    public function ticketUrl(): string
+    {
+        return route('filament.pedidos.payments.ticket', [
+            'tenant' => app(CurrentBranch::class)->get()->slug ?? $this->branch->slug,
+            'payment' => $this->id,
+        ]);
     }
 
     public function main(): self
@@ -158,5 +174,21 @@ class Payment extends Model
     public function totalCents(): int
     {
         return Money::toCents($this->amount) + $this->tipCents();
+    }
+
+    /**
+     * Written as a range so the database can use the index.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function onDate(Builder $query, string $date): void
+    {
+        $query->where('business_date', '>=', $date)->where('business_date', '<', Carbon::parse($date)->addDay()->toDateString());
+    }
+
+    protected function inheritedBranchId(): ?int
+    {
+        return $this->takeaway?->branch_id ?? $this->session?->branch_id;
     }
 }

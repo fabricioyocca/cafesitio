@@ -15,6 +15,13 @@ return [
     'timezone' => env('ORDERING_TIMEZONE', 'America/Argentina/Buenos_Aires'),
 
     /*
+    | Hora en que termina la jornada del personal. Quien está asignado a una sucursal solo
+    | por un día conserva el acceso hasta esta hora de la madrugada siguiente.
+    */
+
+    'staff_day_ends_at' => 4,
+
+    /*
     |--------------------------------------------------------------------------
     | Intentos fallidos del código de mesa
     |--------------------------------------------------------------------------
@@ -59,7 +66,7 @@ return [
     |
     | Horario de retiro por día (1 es lunes y 7 es domingo; null si está cerrado).
     | 'hours' y 'closed_dates' son solo los valores iniciales: una vez guardados en
-    | Ajustes generales del panel, valen los del panel.
+    | cada sucursal, valen los del panel.
     |
     */
 

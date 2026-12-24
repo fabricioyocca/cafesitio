@@ -3,17 +3,20 @@
 namespace App\Services;
 
 use App\Enums\TakeawayMode;
-use App\Models\SiteSetting;
+use App\Models\Branch;
+use App\Support\CurrentBranch;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
- * When a takeaway order can be picked up. Everything is in the restaurant's time zone.
+ * When a takeaway order can be picked up. It depends on the current
+ * branch, and everything is in the restaurant's time zone.
  */
 class PickupSchedule
 {
     private const DAYS = [1 => 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
 
-    private ?SiteSetting $settings = null;
+    public function __construct(private CurrentBranch $currentBranch) {}
 
     /**
      * Whether something can be prepared right now.
@@ -82,7 +85,7 @@ class PickupSchedule
      */
     public function times(): array
     {
-        $openDays = array_filter($this->settings()->pickupHours(), fn (array $day): bool => $day['is_open']);
+        $openDays = array_filter($this->branch()->pickupHours(), fn (array $day): bool => $day['is_open']);
 
         if ($openDays === []) {
             return [];
@@ -121,19 +124,19 @@ class PickupSchedule
      */
     private function hours(Carbon $day): ?array
     {
-        $isClosed = collect($this->settings()->closedDates())->contains(fn (array $closed): bool => $closed['every_year']
+        $isClosed = collect($this->branch()->closedDates())->contains(fn (array $closed): bool => $closed['every_year']
             ? substr($closed['date'], 5) === $day->format('m-d')
             : $closed['date'] === $day->toDateString());
-        $hours = $this->settings()->pickupHours()[$day->dayOfWeekIso] ?? null;
+        $hours = $this->branch()->pickupHours()[$day->dayOfWeekIso] ?? null;
 
         return ! $isClosed && ($hours['is_open'] ?? false)
             ? [$day->copy()->setTimeFromTimeString($hours['from']), $day->copy()->setTimeFromTimeString($hours['until'])]
             : null;
     }
 
-    private function settings(): SiteSetting
+    private function branch(): Branch
     {
-        return $this->settings ??= SiteSetting::query()->first() ?? new SiteSetting;
+        return $this->currentBranch->get() ?? throw new LogicException('The pick up hours depend on the branch.');
     }
 
     private function now(): Carbon

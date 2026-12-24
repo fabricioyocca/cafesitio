@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\DiningTable;
 use App\Services\QrCodeGenerator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 /**
- * Printable QR cards. The routes are registered inside the admin panel, so only
- * administrators can reach them.
+ * Printable QR cards, for administrators and for the manager of each branch. The routes are
+ * registered inside both panels.
  */
 class QrPrintController extends Controller
 {
@@ -19,8 +21,12 @@ class QrPrintController extends Controller
      */
     public function tables(): View
     {
+        Gate::authorize('viewAny', DiningTable::class);
+
         $cards = DiningTable::query()
             ->active()
+            ->with('branch')
+            ->orderBy('branch_id')
             ->orderBy('number')
             ->get()
             ->map(fn (DiningTable $table): array => $this->tableCard($table))
@@ -29,8 +35,15 @@ class QrPrintController extends Controller
         return $this->print($cards);
     }
 
-    public function table(DiningTable $table): View
+    /**
+     * The table is looked up here, and not by the route, so in the panel of a branch only
+     * its own tables are found.
+     */
+    public function table(Request $request): View
     {
+        $table = DiningTable::query()->findOrFail($request->route('table'));
+        Gate::authorize('view', $table);
+
         return $this->print([$this->tableCard($table)]);
     }
 
@@ -59,7 +72,7 @@ class QrPrintController extends Controller
      */
     private function tableCard(DiningTable $table): array
     {
-        return $this->card($table->name(), $table->sector, 'Escaneá para ver la carta de tu mesa', $table->menuUrl());
+        return $this->card($table->name(), "{$table->branch->name} · {$table->sector}", 'Escaneá para ver la carta de tu mesa', $table->menuUrl());
     }
 
     /**

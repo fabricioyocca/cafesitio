@@ -41,7 +41,7 @@
                         <span>
                             {{ Money::format($payment->totalCents()) }}
                             @can('viewAny', Payment::class)
-                                · <a class="payment__ticket" href="{{ route('filament.pedidos.payments.ticket', $payment) }}" target="_blank" rel="noopener">Ticket</a>
+                                · <a class="payment__ticket" href="{{ $payment->ticketUrl() }}" target="_blank" rel="noopener">Ticket</a>
                             @endcan
                         </span>
                     </li>

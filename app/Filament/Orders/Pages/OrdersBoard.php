@@ -144,7 +144,7 @@ class OrdersBoard extends Page
     private function orderIdsToNotice(): array
     {
         $user = auth()->user();
-        $status = $user->role?->servesTables() ? OrderStatus::Ready : OrderStatus::New;
+        $status = $user->servesTables() && ! $user->managesBranch() ? OrderStatus::Ready : OrderStatus::New;
         $orders = Order::query()->onBoard()->where('status', $status)->pluck('id');
 
         return $user->servesTables()

@@ -43,8 +43,8 @@
     <main class="ticket">
         <header class="ticket__header">
             <img class="ticket__logo" src="{{ asset('assets/images/manina/web/logo-ink.png') }}" alt="MANINA">
-            @if (filled($settings['address'] ?? null))
-                <p>{{ $settings['address'] }}@if (filled($settings['city'] ?? null)), {{ $settings['city'] }}@endif</p>
+            @if (filled($address))
+                <p>{{ $address }}</p>
             @endif
         </header>
 

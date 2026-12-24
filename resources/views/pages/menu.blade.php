@@ -17,7 +17,7 @@
             <h1 class="menu-page__title">{{ $guest ? "Hola, {$guest->name}" : 'La carta' }}</h1>
 
             @if (! $table && ($settings['accepts_takeaway'] ?? true))
-                <p class="menu-page__takeaway"><x-button :href="route('takeaway.menu')" variant="outline">Pedir para llevar</x-button></p>
+                <p class="menu-page__takeaway"><x-button :href="route('takeaway.start')" variant="outline">Pedir para llevar</x-button></p>
             @endif
 
             @if (session('table_notice'))

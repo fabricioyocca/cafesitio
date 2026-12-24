@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Support\Money;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Gate;
 class CashDesk
 {
     /**
+     * The database only allows one open register per branch, even if two people open it at once.
+     *
      * @throws AuthorizationException
      * @throws CashRegisterException
      */
@@ -26,16 +29,14 @@ class CashDesk
     {
         Gate::forUser($user)->authorize('manage', CashRegister::class);
 
-        return DB::transaction(function () use ($openingCents, $user): CashRegister {
-            if (CashRegister::query()->open()->lockForUpdate()->exists()) {
-                throw new CashRegisterException('La caja ya está abierta.');
-            }
-
+        try {
             return CashRegister::query()->create([
                 'opening_amount' => Money::fromCents($openingCents),
                 'opened_by' => $user->id,
             ]);
-        });
+        } catch (UniqueConstraintViolationException) {
+            throw new CashRegisterException('La caja ya está abierta.');
+        }
     }
 
     /**
@@ -97,7 +98,7 @@ class CashDesk
             return;
         }
 
-        $register = CashRegister::query()->open()->lockForUpdate()->first()
+        $register = CashRegister::query()->whereBelongsTo($payment->branch)->open()->lockForUpdate()->first()
             ?? throw new CashRegisterException('La caja está cerrada. Abrila para devolver el efectivo de este cobro.');
 
         if ($payment->cash_register_id !== $register->id) {

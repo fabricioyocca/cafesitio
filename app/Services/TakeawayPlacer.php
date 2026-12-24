@@ -21,7 +21,6 @@ class TakeawayPlacer
 {
     public function __construct(
         private TableCart $cart,
-        private TakeawayAccess $access,
         private PickupSchedule $schedule,
         private OnlinePayments $payments,
     ) {}
@@ -46,7 +45,7 @@ class TakeawayPlacer
                 throw new OrderCannotBePlacedException('La carta cambió mientras armabas el pedido. Revisalo y volvé a enviarlo.');
             }
 
-            if (! $this->access->isAccepting()) {
+            if (! $takeaway->branch()->value('accepts_takeaway')) {
                 throw new OrderCannotBePlacedException('En este momento no estamos tomando pedidos para llevar. Probá más tarde.');
             }
 

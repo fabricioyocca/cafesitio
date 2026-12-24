@@ -14,7 +14,6 @@ use App\Models\TableSession;
 use App\Models\User;
 use App\Services\CashDesk;
 use App\Services\PaymentRecorder;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -30,7 +29,7 @@ class CashRegisterTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
         $this->cashier = User::factory()->withRole(StaffRole::Cashier)->create();
         $this->actingAs($this->cashier);
     }

@@ -8,13 +8,13 @@ use App\Models\OnlineCheckout;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
-use App\Models\SiteSetting;
 use App\Models\Takeaway;
 use App\Services\OnlinePayments;
 use App\Services\TakeawayAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,6 +36,7 @@ class TakeawayTest extends TestCase
         parent::setUp();
 
         $this->travelToAnOpenMorning();
+        URL::defaults(['branch' => $this->branch()->slug]);
         config(['services.mercadopago.access_token' => 'token-de-prueba']);
         Http::preventStrayRequests();
         Http::fake([
@@ -53,10 +54,10 @@ class TakeawayTest extends TestCase
 
         $this->get(route('takeaway.menu'))
             ->assertOk()
-            ->assertSee([route('takeaway.product', $coffee), route('takeaway.product', $cake), 'Por encargo'])
-            ->assertDontSee(route('takeaway.product', $dish));
-        $this->get(route('takeaway.product', $dish))->assertNotFound();
-        $this->post(route('takeaway.cart.store', $dish), ['quantity' => 1])->assertNotFound();
+            ->assertSee([route('takeaway.product', ['product' => $coffee]), route('takeaway.product', ['product' => $cake]), 'Por encargo'])
+            ->assertDontSee(route('takeaway.product', ['product' => $dish]));
+        $this->get(route('takeaway.product', ['product' => $dish]))->assertNotFound();
+        $this->post(route('takeaway.cart.store', ['product' => $dish]), ['quantity' => 1])->assertNotFound();
         $this->assertDatabaseEmpty('takeaways');
     }
 
@@ -64,7 +65,7 @@ class TakeawayTest extends TestCase
     {
         $product = Product::factory()->create();
 
-        $this->post(route('takeaway.cart.store', $product), ['quantity' => 2, 'note' => 'Sin azúcar'])->assertCookie(TakeawayAccess::COOKIE);
+        $this->post(route('takeaway.cart.store', ['product' => $product]), ['quantity' => 2, 'note' => 'Sin azúcar'])->assertCookie(TakeawayAccess::COOKIE);
 
         $draft = Takeaway::query()->sole();
         $this->assertSame([$product->id, 2, 'Sin azúcar'], [$draft->cart[0]['product_id'], $draft->cart[0]['quantity'], $draft->cart[0]['note']]);
@@ -81,12 +82,12 @@ class TakeawayTest extends TestCase
     public function test_customer_changes_and_removes_lines(): void
     {
         $draft = $this->draftWith(Product::factory()->create());
-        $line = ['line' => $draft->cart[0]['key']];
+        $line = $draft->cart[0]['key'];
 
-        $this->patch(route('takeaway.cart.update', $line), ['quantity' => 3])->assertRedirect(route('takeaway.cart'));
+        $this->patch(route('takeaway.cart.update', ['line' => $line]), ['quantity' => 3])->assertRedirect(route('takeaway.cart'));
         $this->assertSame(3, $draft->refresh()->cart[0]['quantity']);
 
-        $this->delete(route('takeaway.cart.destroy', $line));
+        $this->delete(route('takeaway.cart.destroy', ['line' => $line]));
         $this->assertSame([], $draft->refresh()->cart);
     }
 
@@ -189,10 +190,10 @@ class TakeawayTest extends TestCase
     public function test_purchase_is_not_placed_while_takeaway_is_paused(): void
     {
         $this->draftWith($this->coffee());
-        SiteSetting::current()->update(['accepts_takeaway' => false]);
+        $this->branch()->update(['accepts_takeaway' => false]);
 
         $this->place()->assertSessionHas('order_error', 'En este momento no estamos tomando pedidos para llevar. Probá más tarde.');
-        $this->get(route('home'))->assertDontSee(route('takeaway.menu'));
+        $this->get(route('home'))->assertDontSee(route('takeaway.start'));
     }
 
     public function test_without_online_payments_only_requests_are_taken(): void

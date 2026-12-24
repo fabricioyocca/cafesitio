@@ -14,7 +14,7 @@ class ManageStaff extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->using(fn (array $data): User => StaffResource::save(new User, $data)),
+            CreateAction::make()->label('Agregar empleado')->modalHeading('Agregar empleado')->using(fn (array $data): User => StaffResource::save(new User, $data)),
         ];
     }
 }

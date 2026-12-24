@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use App\Support\Money;
 use App\Support\PayableAccount;
 use Database\Factories\OnlineCheckoutFactory;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class OnlineCheckout extends Model
 {
     /** @use HasFactory<OnlineCheckoutFactory> */
-    use HasFactory;
+    use BelongsToBranch, HasFactory;
 
     /**
      * @return array<string, string>
@@ -106,5 +107,10 @@ class OnlineCheckout extends Model
     public function includesAnyOf(array $orderIds): bool
     {
         return array_intersect($this->order_ids, $orderIds) !== [];
+    }
+
+    protected function inheritedBranchId(): ?int
+    {
+        return $this->takeaway?->branch_id ?? $this->session?->branch_id;
     }
 }

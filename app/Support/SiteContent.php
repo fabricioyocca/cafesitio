@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Branch;
 use App\Models\GalleryImage;
 use App\Models\Post;
 use App\Models\Product;
@@ -124,16 +125,17 @@ class SiteContent
     {
         $defaults = DefaultContent::settings();
         $setting = SiteSetting::query()->first();
+        $acceptsTakeaway = Branch::query()->public()->where('accepts_takeaway', true)->exists();
 
         if (! $setting) {
-            return [...$defaults, 'logo' => null, 'accepts_takeaway' => true];
+            return [...$defaults, 'logo' => null, 'accepts_takeaway' => $acceptsTakeaway];
         }
 
         return [
             'brand' => $defaults['brand'],
             'tagline' => $setting->tagline ?: $defaults['tagline'],
             'logo' => self::imageUrl($setting->logo),
-            'accepts_takeaway' => $setting->accepts_takeaway,
+            'accepts_takeaway' => $acceptsTakeaway,
             'phone' => (string) $setting->phone,
             'whatsapp' => (string) $setting->whatsapp,
             'email' => (string) $setting->email,

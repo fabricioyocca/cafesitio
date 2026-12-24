@@ -17,6 +17,6 @@ class CashRegisterFactory extends Factory
      */
     public function definition(): array
     {
-        return ['is_open' => true, 'opening_amount' => 10000];
+        return ['branch_id' => BranchFactory::sharedId(...), 'is_open' => true, 'opening_amount' => 10000];
     }
 }

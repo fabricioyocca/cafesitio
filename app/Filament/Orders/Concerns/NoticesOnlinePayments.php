@@ -51,7 +51,7 @@ trait NoticesOnlinePayments
             ->label('Ver ticket')
             ->button()
             ->visible(Gate::allows('viewAny', Payment::class))
-            ->url(route('filament.pedidos.payments.ticket', $payment), shouldOpenInNewTab: true);
+            ->url($payment->ticketUrl(), shouldOpenInNewTab: true);
     }
 
     /**

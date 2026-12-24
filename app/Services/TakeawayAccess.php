@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\SiteSetting;
 use App\Models\Takeaway;
+use App\Support\CurrentBranch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
@@ -19,13 +19,16 @@ class TakeawayAccess
 
     private const TOKEN_LENGTH = 40;
 
+    public function __construct(private CurrentBranch $currentBranch) {}
+
     public function isAccepting(): bool
     {
-        return SiteSetting::query()->value('accepts_takeaway') ?? true;
+        return (bool) $this->currentBranch->get()?->accepts_takeaway;
     }
 
     /**
-     * Cart that was not placed yet.
+     * Cart that was not placed yet in this branch. Choosing another branch starts a new one,
+     * because what each of them has available may be different.
      */
     public function draft(Request $request): ?Takeaway
     {

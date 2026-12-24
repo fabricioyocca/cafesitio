@@ -15,16 +15,18 @@ use App\Http\Controllers\TakeawayCartController;
 use App\Http\Controllers\TakeawayController;
 use App\Http\Controllers\TakeawayMenuController;
 use App\Http\Controllers\TakeawayPaymentController;
+use App\Http\Controllers\TakeawayStartController;
 use App\Http\Middleware\EnsureTableGuest;
 use App\Http\Middleware\PrivatePage;
 use App\Http\Middleware\PrivateTablePage;
+use App\Http\Middleware\SetCurrentBranch;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 
 Route::get('/carta', MenuController::class)->name('menu');
 
-Route::prefix('/mesa/{table:token}')->name('table.')->middleware(PrivateTablePage::class)->group(function (): void {
+Route::prefix('/mesa/{table:token}')->name('table.')->middleware([PrivateTablePage::class, SetCurrentBranch::class])->group(function (): void {
     Route::get('/', TableMenuController::class)->name('menu');
     Route::post('/ingresar', [TableGuestController::class, 'store'])->name('join');
 
@@ -41,7 +43,15 @@ Route::prefix('/mesa/{table:token}')->name('table.')->middleware(PrivateTablePag
     });
 });
 
-Route::prefix('/para-llevar')->name('takeaway.')->group(function (): void {
+Route::get('/para-llevar', TakeawayStartController::class)->name('takeaway.start');
+
+Route::prefix('/para-llevar/compra/{takeaway:token}')->name('takeaway.')->middleware([PrivatePage::class, SetCurrentBranch::class])->group(function (): void {
+    Route::get('/', [TakeawayController::class, 'show'])->name('show');
+    Route::post('/pago', [TakeawayPaymentController::class, 'store'])->middleware('throttle:30,1')->name('payment.store');
+    Route::get('/pago', [TakeawayPaymentController::class, 'show'])->name('payment.show');
+});
+
+Route::prefix('/para-llevar/{branch}')->name('takeaway.')->middleware(SetCurrentBranch::class)->group(function (): void {
     Route::get('/', TakeawayMenuController::class)->name('menu');
     Route::get('/producto/{product}', [TakeawayCartController::class, 'create'])->name('product');
     Route::post('/producto/{product}', [TakeawayCartController::class, 'store'])->middleware('throttle:60,1')->name('cart.store');
@@ -51,9 +61,6 @@ Route::prefix('/para-llevar')->name('takeaway.')->group(function (): void {
         Route::post('/pedido', [TakeawayController::class, 'store'])->middleware('throttle:10,1')->name('store');
         Route::patch('/pedido/{line}', [TakeawayCartController::class, 'update'])->name('cart.update');
         Route::delete('/pedido/{line}', [TakeawayCartController::class, 'destroy'])->name('cart.destroy');
-        Route::get('/compra/{takeaway:token}', [TakeawayController::class, 'show'])->name('show');
-        Route::post('/compra/{takeaway:token}/pago', [TakeawayPaymentController::class, 'store'])->middleware('throttle:30,1')->name('payment.store');
-        Route::get('/compra/{takeaway:token}/pago', [TakeawayPaymentController::class, 'show'])->name('payment.show');
     });
 });
 

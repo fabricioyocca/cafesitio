@@ -15,7 +15,6 @@ use App\Models\TableGuest;
 use App\Models\User;
 use App\Services\PaymentRecorder;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
@@ -358,7 +357,7 @@ class OnlinePaymentTest extends TestCase
         CashRegister::factory()->create();
         $checkout = $this->checkout();
         $this->actingAs(User::factory()->withRole(StaffRole::Cashier)->create());
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
 
         Livewire::test(TablesBoard::class)
             ->assertSee('Pagando con Mercado Pago')
@@ -376,7 +375,7 @@ class OnlinePaymentTest extends TestCase
     {
         $order = Order::factory()->create();
         $this->actingAs(User::factory()->withRole(StaffRole::Cashier)->create());
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
 
         Livewire::test(TablesBoard::class)
             ->mountAction(TestAction::make('chargeTable')->arguments(['table' => $order->guest->session->dining_table_id]))
@@ -469,7 +468,7 @@ class OnlinePaymentTest extends TestCase
     private function actingAsCashier(): void
     {
         $this->actingAs(User::factory()->withRole(StaffRole::Cashier)->create());
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
     }
 
     private function returnUrl(OnlineCheckout $checkout): string

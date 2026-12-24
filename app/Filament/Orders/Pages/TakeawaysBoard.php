@@ -8,7 +8,6 @@ use App\Filament\Orders\Concerns\ChargesAccounts;
 use App\Filament\Orders\Concerns\NoticesOnlinePayments;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Models\SiteSetting;
 use App\Models\Takeaway;
 use App\Services\OrderWorkflow;
 use App\Services\PaymentRecorder;
@@ -17,6 +16,7 @@ use App\Services\TakeawayRequests;
 use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -108,7 +108,7 @@ class TakeawaysBoard extends Page
                 : 'Los clientes van a poder pedir de nuevo desde la web.')
             ->modalSubmitActionLabel($isAccepting ? 'Sí, pausar' : 'Sí, activar')
             ->modalCancelActionLabel('Volver')
-            ->action(fn (): bool => SiteSetting::current()->update(['accepts_takeaway' => ! $isAccepting]));
+            ->action(fn (): bool => Filament::getTenant()->update(['accepts_takeaway' => ! $isAccepting]));
     }
 
     public function acceptAction(): Action

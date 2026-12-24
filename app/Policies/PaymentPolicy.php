@@ -7,30 +7,25 @@ use App\Models\Payment;
 use App\Models\User;
 
 /**
- * Only the cashier handles money.
+ * Only the cashier and the manager of the branch handle money.
  */
 class PaymentPolicy
 {
-    /**
-     * Administrators can do everything.
-     */
-    public function before(User $user): ?bool
-    {
-        return $user->is_admin ? true : null;
-    }
-
     public function viewAny(User $user): bool
     {
-        return $user->role === StaffRole::Cashier;
+        return $user->worksAs(null, StaffRole::Cashier);
     }
 
-    public function create(User $user): bool
+    /**
+     * The branch is the one of the account being charged.
+     */
+    public function create(User $user, ?int $branchId = null): bool
     {
-        return $user->role === StaffRole::Cashier;
+        return $user->worksAs($branchId, StaffRole::Cashier);
     }
 
     public function void(User $user, Payment $payment): bool
     {
-        return $user->role === StaffRole::Cashier;
+        return $user->worksAs($payment->branch_id, StaffRole::Cashier);
     }
 }

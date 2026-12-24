@@ -41,7 +41,7 @@
                             @if ($payment->tipCents() > 0)
                                 <p class="payment__meta">Propina {{ Money::format($payment->tipCents()) }}</p>
                             @endif
-                            <a class="payment__ticket" href="{{ route('filament.pedidos.payments.ticket', $payment) }}" target="_blank" rel="noopener">Ver ticket</a>
+                            <a class="payment__ticket" href="{{ $payment->ticketUrl() }}" target="_blank" rel="noopener">Ver ticket</a>
                             @if (! $payment->isVoided() && $payment->isOnline())
                                 {{ ($this->recheckPaymentAction)(['payment' => $payment->id]) }}
                             @elseif (! $payment->isVoided() && $payment->account()->acceptsPayments())

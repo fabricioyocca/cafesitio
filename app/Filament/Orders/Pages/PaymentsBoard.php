@@ -138,7 +138,7 @@ class PaymentsBoard extends Page
     private function payments(): Collection
     {
         return Payment::query()
-            ->whereDate('business_date', $this->day()->toDateString())
+            ->onDate($this->day()->toDateString())
             ->with(['session.table', 'takeaway.orders', 'receivedBy', 'orders.guest', 'splitOf.orders.guest', 'otherParts'])
             ->latest('id')
             ->get();

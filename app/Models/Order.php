@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Enums\TakeawayMode;
+use App\Models\Concerns\BelongsToBranch;
 use App\Support\CartLine;
 use App\Support\Money;
 use Database\Factories\OrderFactory;
@@ -21,7 +22,7 @@ use Illuminate\Support\Collection;
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
-    use HasFactory;
+    use BelongsToBranch, HasFactory;
 
     /** @var array<string, string> */
     protected $attributes = [
@@ -167,5 +168,21 @@ class Order extends Model
     public function displayNumber(): string
     {
         return $this->number === null ? "L-{$this->id}" : '#'.str_pad((string) $this->number, 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Written as a range so the database can use the index.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function onDate(Builder $query, string $date): void
+    {
+        $query->where('business_date', '>=', $date)->where('business_date', '<', Carbon::parse($date)->addDay()->toDateString());
+    }
+
+    protected function inheritedBranchId(): ?int
+    {
+        return $this->takeaway?->branch_id ?? $this->guest?->session?->branch_id;
     }
 }

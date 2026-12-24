@@ -18,6 +18,7 @@ class DiningTableFactory extends Factory
     public function definition(): array
     {
         return [
+            'branch_id' => BranchFactory::sharedId(...),
             'number' => fake()->unique()->numberBetween(1, 500),
             'sector' => fake()->randomElement(['Salón', 'Vereda']),
             'is_active' => true,

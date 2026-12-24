@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\TableGuest;
 use App\Models\TableSession;
 use App\Models\Takeaway;
+use App\Support\CurrentBranch;
 use App\Support\Money;
 use App\Support\PayableAccount;
 use Closure;
@@ -36,7 +37,7 @@ class OnlinePayments
 
     private const RECENT_CHECK_KEY = 'online-payments-check';
 
-    public function __construct(private MercadoPagoClient $mercadoPago, private PickupSchedule $schedule) {}
+    public function __construct(private MercadoPagoClient $mercadoPago, private PickupSchedule $schedule, private CurrentBranch $currentBranch) {}
 
     public function isAvailable(): bool
     {
@@ -128,15 +129,16 @@ class OnlinePayments
 
     /**
      * Confirm what is being paid right now. The staff screens call it every
-     * few seconds, so all of them share one request and it is skipped when nobody is paying.
+     * few seconds, so the ones of every branch share one request and it is skipped when
+     * nobody is paying.
      */
     public function checkRecent(): void
     {
-        $isSomebodyPaying = $this->isAvailable() && OnlineCheckout::query()
+        $isSomebodyPaying = $this->isAvailable() && $this->currentBranch->runForAll(fn (): bool => OnlineCheckout::query()
             ->awaitingConfirmation()
             ->whereNotNull('payment_url')
             ->where('expires_at', '>', now()->subMinutes(5))
-            ->exists();
+            ->exists());
 
         if (! $isSomebodyPaying || ! Cache::add(self::RECENT_CHECK_KEY, true, self::SECONDS_BETWEEN_CHECKS)) {
             return;
@@ -228,7 +230,7 @@ class OnlinePayments
         try {
             $preference = $this->mercadoPago->createPreference(
                 $checkout,
-                "Consumo {$account->accountName()}",
+                "MANINA {$checkout->branch->name} · {$account->accountName()}",
                 $returnUrl,
                 $this->publicUrl('mercadopago.webhook', ['source_news' => 'webhooks']),
             );
@@ -291,23 +293,26 @@ class OnlinePayments
     }
 
     /**
-     * Record a payment as Mercado Pago reports it. It can run any number of times.
+     * Record a payment as Mercado Pago reports it, in the branch where it was started. It can
+     * run any number of times.
      *
      * @param  array<string, mixed>  $data
      */
     private function apply(array $data): void
     {
-        $checkout = OnlineCheckout::query()->where('reference', (string) ($data['external_reference'] ?? ''))->first();
+        $checkout = $this->currentBranch->runForAll(fn (): ?OnlineCheckout => OnlineCheckout::query()
+            ->where('reference', (string) ($data['external_reference'] ?? ''))
+            ->first());
 
         if (! $checkout || blank($data['id'] ?? null)) {
             return;
         }
 
-        match ($data['status'] ?? null) {
+        $this->currentBranch->runFor($checkout->branch, fn () => match ($data['status'] ?? null) {
             'approved' => $this->record($checkout, $data),
             'refunded', 'charged_back' => $this->markAsReturned((string) $data['id'], $data['status']),
             default => null,
-        };
+        });
     }
 
     /**

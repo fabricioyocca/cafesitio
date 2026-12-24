@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Branch;
 use App\Models\DiningTable;
 use Illuminate\Database\Seeder;
 
@@ -19,8 +20,10 @@ class DiningTableSeeder extends Seeder
             return;
         }
 
+        $branch = Branch::query()->orderBy('id')->firstOrFail();
+
         foreach (range(1, 10) as $number) {
-            $table = new DiningTable(['number' => $number, 'sector' => $number <= 6 ? 'Salón' : 'Vereda']);
+            $table = $branch->diningTables()->make(['number' => $number, 'sector' => $number <= 6 ? 'Salón' : 'Vereda']);
             $table->regenerateToken();
         }
     }

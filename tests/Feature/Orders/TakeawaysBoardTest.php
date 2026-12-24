@@ -17,7 +17,6 @@ use App\Services\OrderWorkflow;
 use App\Services\PaymentRecorder;
 use App\Services\TakeawayAccess;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -32,7 +31,7 @@ class TakeawaysBoardTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
         $this->travelToAnOpenMorning();
     }
 
@@ -161,7 +160,7 @@ class TakeawaysBoardTest extends TestCase
         $payment = app(PaymentRecorder::class)->record($order->takeaway, [$order->id], PaymentMethod::Cash, 0, $cashier);
 
         Livewire::test(PaymentsBoard::class)->assertSee(['Para llevar · Ana', $order->displayNumber()]);
-        $this->get(route('filament.pedidos.payments.ticket', $payment))->assertOk()->assertSee(['Para llevar · Ana', $order->displayNumber()]);
+        $this->get($payment->ticketUrl())->assertOk()->assertSee(['Para llevar · Ana', $order->displayNumber()]);
 
         Livewire::test(PaymentsBoard::class)->callAction(TestAction::make('voidPayment')->arguments(['payment' => $payment->id]), ['reason' => 'Error']);
         $this->assertFalse($order->refresh()->isPaid());

@@ -132,7 +132,7 @@
 
                 <x-button :href="route('menu')" variant="outline" class="menu__standalone-link">Ver solo la carta</x-button>
                 @if ($settings['accepts_takeaway'] ?? true)
-                    <x-button :href="route('takeaway.menu')" class="menu__standalone-link">Pedir para llevar</x-button>
+                    <x-button :href="route('takeaway.start')" class="menu__standalone-link">Pedir para llevar</x-button>
                 @endif
             </div>
         </section>

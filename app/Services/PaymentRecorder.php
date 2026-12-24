@@ -37,7 +37,7 @@ class PaymentRecorder
      */
     public function record(PayableAccount&Model $account, array $orderIds, PaymentMethod|array $payWith, int $tipCents, User $receivedBy, ?int $cashReceivedCents = null): Payment
     {
-        Gate::forUser($receivedBy)->authorize('create', Payment::class);
+        Gate::forUser($receivedBy)->authorize('create', [Payment::class, $account->branch_id]);
 
         return DB::transaction(function () use ($account, $orderIds, $payWith, $tipCents, $receivedBy, $cashReceivedCents): Payment {
             $account = $account->newQuery()->lockForUpdate()->findOrFail($account->getKey());
@@ -65,7 +65,7 @@ class PaymentRecorder
                 throw new PaymentCannotBeRecordedException('Lo repartido entre los medios de pago no coincide con el total.');
             }
 
-            $registerId = CashRegister::query()->open()->lockForUpdate()->value('id');
+            $registerId = CashRegister::query()->where('branch_id', $account->branch_id)->open()->lockForUpdate()->value('id');
             $cashCents = $parts[PaymentMethod::Cash->value] ?? null;
 
             if ($cashCents !== null && $registerId === null) {

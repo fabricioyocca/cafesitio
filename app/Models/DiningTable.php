@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Database\Factories\DiningTableFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,12 +18,12 @@ use Illuminate\Support\Str;
  * A physical table. Its QR code points to a URL with an unguessable token, so
  * a table cannot be reached by changing a number in the address.
  */
-#[Fillable(['number', 'sector', 'is_active'])]
+#[Fillable(['branch_id', 'number', 'sector', 'is_active'])]
 #[Hidden(['token'])]
 class DiningTable extends Model
 {
     /** @use HasFactory<DiningTableFactory> */
-    use HasFactory;
+    use BelongsToBranch, HasFactory;
 
     private const TOKEN_LENGTH = 24;
 

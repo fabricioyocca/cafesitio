@@ -19,7 +19,6 @@ use App\Models\TableSession;
 use App\Models\User;
 use App\Services\PaymentRecorder;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -35,7 +34,7 @@ class PaymentsTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
         CashRegister::factory()->create(['opening_amount' => 0]);
     }
 
@@ -97,7 +96,7 @@ class PaymentsTest extends TestCase
         $payment = Payment::query()->sole();
         $this->assertSame(['12600.00', 240000], [$payment->amount, $payment->changeCents()]);
         $this->assertSame(1260000, CashRegister::query()->sole()->expectedCents());
-        $this->get(route('filament.pedidos.payments.ticket', $payment))->assertSeeInOrder(['Entregó en efectivo', "$\u{00A0}15.000", 'Vuelto', "$\u{00A0}2.400"]);
+        $this->get($payment->ticketUrl())->assertSeeInOrder(['Entregó en efectivo', "$\u{00A0}15.000", 'Vuelto', "$\u{00A0}2.400"]);
     }
 
     public function test_one_account_is_paid_with_several_methods_and_only_the_cash_goes_to_the_register(): void
@@ -121,7 +120,7 @@ class PaymentsTest extends TestCase
         $this->assertSame(['6000.00', '1000.00', $cash->id], [$transfer->amount, $transfer->tip, $transfer->split_of]);
         $this->assertSame($cash->id, $order->refresh()->payment_id);
         $this->assertSame(400000, CashRegister::query()->sole()->expectedCents());
-        $this->get(route('filament.pedidos.payments.ticket', $transfer))
+        $this->get($transfer->ticketUrl())
             ->assertSeeInOrder(['Total', "$\u{00A0}11.000", 'Efectivo', "$\u{00A0}4.000", 'Transferencia', "$\u{00A0}7.000"]);
     }
 
@@ -259,7 +258,7 @@ class PaymentsTest extends TestCase
         $order = $this->order(TableSession::factory()->create(), 7000);
         $payment = Payment::factory()->create();
 
-        $this->get('/pedidos/cobros')->assertForbidden();
+        $this->get($this->ordersUrl('cobros'))->assertForbidden();
         $this->assertThrows(fn () => app(PaymentRecorder::class)->record($order->guest->session, [$order->id], PaymentMethod::Cash, 0, $user), AuthorizationException::class);
         $this->assertThrows(fn () => app(PaymentRecorder::class)->void($payment, 'Error', $user), AuthorizationException::class);
         $this->assertFalse($payment->refresh()->isVoided());
@@ -332,7 +331,7 @@ class PaymentsTest extends TestCase
         $this->actingAsStaff(StaffRole::Cashier);
         Payment::factory()->create(['amount' => 10000]);
 
-        $this->get('/pedidos/cobros?fecha=cualquiera')->assertOk()->assertSee("$\u{00A0}10.000");
+        $this->get($this->ordersUrl('cobros?fecha=cualquiera'))->assertOk()->assertSee("$\u{00A0}10.000");
     }
 
     public function test_ticket_shows_what_was_paid_and_the_total(): void
@@ -343,7 +342,7 @@ class PaymentsTest extends TestCase
         $order->update(['payment_id' => $payment->id]);
         OrderItem::factory()->for($order)->create(['name' => 'Milanesa', 'quantity' => 2, 'unit_price' => 3500]);
 
-        $this->get(route('filament.pedidos.payments.ticket', $payment))
+        $this->get($payment->ticketUrl())
             ->assertOk()
             ->assertSee('logo-ink.png')
             ->assertSeeInOrder([$payment->session->table->name(), '2 × Milanesa', 'Propina', "$\u{00A0}700", 'Total', "$\u{00A0}7.700", 'Efectivo', 'no válido como factura'])
@@ -354,7 +353,7 @@ class PaymentsTest extends TestCase
     {
         $this->actingAsStaff(StaffRole::Cashier);
 
-        $this->get(route('filament.pedidos.payments.ticket', Payment::factory()->voided()->create()))->assertSee('ANULADO');
+        $this->get(Payment::factory()->voided()->create()->ticketUrl())->assertSee('ANULADO');
     }
 
     #[TestWith([StaffRole::Waiter])]
@@ -363,12 +362,12 @@ class PaymentsTest extends TestCase
     {
         $this->actingAsStaff($role);
 
-        $this->get(route('filament.pedidos.payments.ticket', Payment::factory()->create()))->assertForbidden();
+        $this->get(Payment::factory()->create()->ticketUrl())->assertForbidden();
     }
 
     public function test_visitors_cannot_open_tickets(): void
     {
-        $this->get(route('filament.pedidos.payments.ticket', Payment::factory()->create()))->assertRedirect('/pedidos/login');
+        $this->get(Payment::factory()->create()->ticketUrl())->assertRedirect('/pedidos/login');
     }
 
     public function test_customer_sees_which_orders_are_paid_and_owes_only_the_rest(): void

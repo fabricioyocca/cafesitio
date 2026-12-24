@@ -6,12 +6,12 @@ use App\Enums\StaffRole;
 use App\Models\User;
 
 /**
- * Only the cashier handles money.
+ * Only the cashier and the manager of the branch handle money.
  */
 class CashRegisterPolicy
 {
     public function manage(User $user): bool
     {
-        return $user->is_admin || $user->role === StaffRole::Cashier;
+        return $user->worksAs(null, StaffRole::Cashier);
     }
 }

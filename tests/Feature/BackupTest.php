@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Exceptions\BackupException;
 use App\Services\BackupManager;
+use App\Services\Backups\MysqlDump;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -77,6 +80,52 @@ class BackupTest extends TestCase
         } catch (BackupException) {
             $this->assertSame('original', DB::table('notas')->value('texto'));
         }
+    }
+
+    public function test_copy_of_another_kind_of_database_changes_nothing(): void
+    {
+        $zip = new ZipArchive;
+        $zip->open("{$this->folder}/mysql.zip", ZipArchive::CREATE);
+        $zip->addFromString('base.sql', '-- Dump completed');
+        $zip->close();
+
+        $this->assertThrows(
+            fn () => app(BackupManager::class)->restore("{$this->folder}/mysql.zip"),
+            BackupException::class,
+            'Esa copia es de otro tipo de base de datos que la que usa el sitio ahora.',
+        );
+        $this->assertSame('original', DB::table('notas')->value('texto'));
+    }
+
+    /**
+     * Anybody in the computer can read the list of processes.
+     */
+    public function test_mysql_password_never_appears_in_the_command(): void
+    {
+        config(['database.connections.mysql.password' => 'clave-"secreta"', 'database.default' => 'mysql']);
+        $credentials = null;
+        Process::fake(function (PendingProcess $process) use (&$credentials) {
+            $path = Str::after($process->command[1], '--defaults-extra-file=');
+            $credentials = ['content' => File::get($path), 'mode' => fileperms($path) & 0777, 'path' => $path];
+
+            return Process::result();
+        });
+
+        (new MysqlDump)->write("{$this->folder}/base.sql");
+
+        Process::assertRan(fn (PendingProcess $process): bool => ! str_contains(implode(' ', $process->command), 'secreta'));
+        $this->assertStringContainsString('password="clave-\\"secreta\\""', $credentials['content']);
+        $this->assertSame(0600, $credentials['mode']);
+        $this->assertFileDoesNotExist($credentials['path']);
+    }
+
+    public function test_mysql_copy_that_was_cut_short_is_refused(): void
+    {
+        File::put("{$this->folder}/base.sql", 'CREATE TABLE notas (');
+
+        $this->expectException(BackupException::class);
+
+        (new MysqlDump)->ensureIsHealthy("{$this->folder}/base.sql");
     }
 
     public function test_copy_with_paths_outside_its_folder_is_refused(): void

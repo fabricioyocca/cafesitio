@@ -9,7 +9,6 @@ use App\Filament\Orders\Pages\TablesBoard;
 use App\Models\TableCall;
 use App\Models\TableSession;
 use App\Models\User;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Feature\Concerns\InteractsWithTables;
@@ -23,7 +22,7 @@ class TableCallTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
     }
 
     public function test_customer_calls_once_until_somebody_attends(): void

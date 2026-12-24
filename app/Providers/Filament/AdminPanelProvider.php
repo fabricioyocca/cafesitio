@@ -45,7 +45,7 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups(['Contenido', 'Carta', 'Restaurante', 'Comunidad', 'Configuración'])
             ->navigationItems([
                 NavigationItem::make('Panel de pedidos')
-                    ->url(fn (): string => route('filament.pedidos.pages.orders-board'))
+                    ->url(fn (): string => url('/pedidos'))
                     ->icon(Heroicon::OutlinedFire)
                     ->group('Restaurante')
                     ->sort(1),

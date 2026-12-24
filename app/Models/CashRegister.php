@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentMethod;
+use App\Models\Concerns\BelongsToBranch;
 use App\Support\Money;
 use Database\Factories\CashRegisterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class CashRegister extends Model
 {
     /** @use HasFactory<CashRegisterFactory> */
-    use HasFactory;
+    use BelongsToBranch, HasFactory;
 
     /**
      * @return array<string, string>

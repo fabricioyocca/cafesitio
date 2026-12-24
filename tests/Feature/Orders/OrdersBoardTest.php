@@ -12,7 +12,6 @@ use App\Models\TableGuest;
 use App\Models\TableSession;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,7 +25,7 @@ class OrdersBoardTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
     }
 
     public function test_ticket_shows_the_table_the_customer_and_the_changes(): void

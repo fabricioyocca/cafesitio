@@ -3,25 +3,26 @@
 namespace App\Services;
 
 use App\Exceptions\BackupException;
+use App\Services\Backups\DatabaseDump;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
-use PDO;
-use Throwable;
 use ZipArchive;
 
 /**
- * Copies of the SQLite database and the uploaded images, made while the site is running.
+ * Copies of the database and the uploaded images, made while the site is running.
  */
 class BackupManager
 {
     public const FILE_PATTERN = '/^manina-(\d{4}-\d{2}-\d{2}-\d{6})\.zip$/';
 
-    private const DATABASE_ENTRY = 'base.sqlite';
+    /** Names a database can have inside a copy. */
+    private const DATABASE_ENTRIES = ['base.sqlite', 'base.sql'];
 
     private const IMAGES_ENTRY = 'imagenes/';
+
+    public function __construct(private DatabaseDump $dump) {}
 
     /**
      * Make a copy and delete the old ones. Returns its path.
@@ -32,13 +33,12 @@ class BackupManager
     {
         $folder = $this->folder();
         $name = 'manina-'.now(config('ordering.timezone'))->format('Y-m-d-His');
-        $database = "{$folder}/{$name}.sqlite.tmp";
+        $database = "{$folder}/{$name}.base.tmp";
         $archive = "{$folder}/{$name}.zip";
 
         try {
-            // Unlike copying the file, this is safe while somebody is writing.
-            DB::statement('VACUUM INTO ?', [$database]);
-            $this->ensureIsHealthy($database);
+            $this->dump->write($database);
+            $this->dump->ensureIsHealthy($database);
             $this->compress($database, "{$archive}.tmp");
             File::move("{$archive}.tmp", $archive);
         } finally {
@@ -85,25 +85,19 @@ class BackupManager
      */
     public function restore(string $archive): string
     {
-        $database = DB::connection()->getDatabaseName();
-
-        if (! File::isFile($database)) {
-            throw new BackupException('Solo se puede restaurar una base SQLite guardada en un archivo.');
-        }
-
         $folder = $this->folder().'/restaurar-'.bin2hex(random_bytes(6));
         File::ensureDirectoryExists($folder, 0700);
 
         try {
             $this->extract($archive, $folder);
-            $this->ensureIsHealthy("{$folder}/".self::DATABASE_ENTRY);
+            $this->dump->ensureIsHealthy("{$folder}/{$this->dump->entry()}");
             $previous = $this->create();
 
-            DB::purge();
-            File::copy("{$folder}/".self::DATABASE_ENTRY, "{$database}.restaurada");
-            chmod("{$database}.restaurada", File::isFile($database) ? fileperms($database) & 0777 : 0644);
-            File::move("{$database}.restaurada", $database);
-            File::delete(["{$database}-wal", "{$database}-shm", "{$database}-journal"]);
+            try {
+                $this->dump->load("{$folder}/{$this->dump->entry()}");
+            } catch (BackupException $exception) {
+                throw new BackupException("{$exception->getMessage()} Lo que había antes está guardado en {$previous}", previous: $exception);
+            }
 
             if (File::isDirectory("{$folder}/".self::IMAGES_ENTRY)) {
                 File::copyDirectory("{$folder}/".self::IMAGES_ENTRY, $this->imagesFolder());
@@ -126,7 +120,7 @@ class BackupManager
             throw new BackupException('No se pudo crear el archivo de la copia.');
         }
 
-        $zip->addFile($database, self::DATABASE_ENTRY);
+        $zip->addFile($database, $this->dump->entry());
 
         foreach (File::isDirectory($this->imagesFolder()) ? File::allFiles($this->imagesFolder()) : [] as $image) {
             $zip->addFile($image->getPathname(), self::IMAGES_ENTRY.str_replace('\\', '/', $image->getRelativePathname()));
@@ -152,31 +146,21 @@ class BackupManager
 
         $entries = array_map(fn (int $index): string => $zip->getNameIndex($index), $zip->numFiles > 0 ? range(0, $zip->numFiles - 1) : []);
         $areExpected = collect($entries)->every(fn (string $entry): bool => ! str_contains($entry, '..')
-            && ($entry === self::DATABASE_ENTRY || str_starts_with($entry, self::IMAGES_ENTRY)));
+            && (in_array($entry, self::DATABASE_ENTRIES, true) || str_starts_with($entry, self::IMAGES_ENTRY)));
 
-        if (! $areExpected || ! in_array(self::DATABASE_ENTRY, $entries, true) || ! $zip->extractTo($folder)) {
+        if (! $areExpected || array_intersect(self::DATABASE_ENTRIES, $entries) === []) {
             throw new BackupException('El archivo no es una copia válida.');
         }
 
+        if (! in_array($this->dump->entry(), $entries, true)) {
+            throw new BackupException('Esa copia es de otro tipo de base de datos que la que usa el sitio ahora.');
+        }
+
+        if (! $zip->extractTo($folder)) {
+            throw new BackupException('No se pudo abrir la copia. Revisá que haya espacio en el disco.');
+        }
+
         $zip->close();
-    }
-
-    /**
-     * @throws BackupException
-     */
-    private function ensureIsHealthy(string $database): void
-    {
-        try {
-            $pdo = new PDO("sqlite:{$database}");
-            $isHealthy = $pdo->query('PRAGMA integrity_check')->fetchColumn() === 'ok'
-                && $pdo->query("SELECT count(*) FROM sqlite_master WHERE name = 'migrations'")->fetchColumn() > 0;
-        } catch (Throwable) {
-            $isHealthy = false;
-        }
-
-        if (! $isHealthy) {
-            throw new BackupException('La base de datos de la copia está dañada.');
-        }
     }
 
     /**

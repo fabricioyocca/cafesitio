@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Models\Concerns\BelongsToBranch;
 use App\Support\PayableAccount;
 use Database\Factories\TableSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 class TableSession extends Model implements PayableAccount
 {
     /** @use HasFactory<TableSessionFactory> */
-    use HasFactory;
+    use BelongsToBranch, HasFactory;
 
     /**
      * @return array<string, string>
@@ -113,5 +114,10 @@ class TableSession extends Model implements PayableAccount
     public function pendingOrders(): HasManyThrough
     {
         return $this->hasManyThrough(Order::class, TableGuest::class)->whereIn('status', OrderStatus::active());
+    }
+
+    protected function inheritedBranchId(): ?int
+    {
+        return $this->getRelationValue('table')?->branch_id;
     }
 }

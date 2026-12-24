@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\StaffRole;
 use App\Models\User;
 
 class TakeawayPolicy
@@ -11,7 +12,7 @@ class TakeawayPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->is_admin || $user->role !== null;
+        return $user->worksAs(null, ...StaffRole::cases());
     }
 
     /**

@@ -11,9 +11,9 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\OnlinePayments;
 use App\Services\TableCart;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Tests\Feature\Concerns\InteractsWithTables;
 use Tests\Feature\Concerns\InteractsWithTakeaways;
@@ -28,7 +28,8 @@ class SoldOutTest extends TestCase
         parent::setUp();
 
         $this->travelToAnOpenMorning();
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
+        URL::defaults(['branch' => $this->branch()->slug]);
     }
 
     public function test_kitchen_marks_a_product_as_sold_out_and_it_comes_back_the_next_day(): void
@@ -77,9 +78,9 @@ class SoldOutTest extends TestCase
         $cake = Product::factory()->create(['takeaway_mode' => TakeawayMode::OnRequest, 'sold_out_on' => Product::today()]);
         $coffee = Product::factory()->create(['sold_out_on' => Product::today()]);
 
-        $this->get(route('takeaway.menu'))->assertSee(route('takeaway.product', $cake));
-        $this->post(route('takeaway.cart.store', $cake), ['quantity' => 1])->assertSessionHasNoErrors();
-        $this->post(route('takeaway.cart.store', $coffee), ['quantity' => 1])->assertSessionHasErrors('quantity');
+        $this->get(route('takeaway.menu'))->assertSee(route('takeaway.product', ['product' => $cake]));
+        $this->post(route('takeaway.cart.store', ['product' => $cake]), ['quantity' => 1])->assertSessionHasNoErrors();
+        $this->post(route('takeaway.cart.store', ['product' => $coffee]), ['quantity' => 1])->assertSessionHasErrors('quantity');
     }
 
     public function test_takeaway_is_not_charged_when_something_ran_out(): void

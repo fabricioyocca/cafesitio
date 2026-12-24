@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PaymentMethod;
 use App\Enums\TableCallType;
+use App\Models\Concerns\BelongsToBranch;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['table_session_id', 'table_guest_id', 'type', 'payment_method', 'cash_amount', 'attended_at', 'attended_by'])]
 class TableCall extends Model
 {
+    use BelongsToBranch;
+
     /**
      * @return array<string, string>
      */
@@ -67,5 +70,10 @@ class TableCall extends Model
     public function guest(): BelongsTo
     {
         return $this->belongsTo(TableGuest::class, 'table_guest_id');
+    }
+
+    protected function inheritedBranchId(): ?int
+    {
+        return $this->session?->branch_id;
     }
 }

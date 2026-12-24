@@ -16,7 +16,6 @@ use App\Models\TableSession;
 use App\Models\User;
 use App\Services\TableSessionManager;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -29,7 +28,7 @@ class TablesBoardTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('pedidos');
+        $this->enterOrdersPanel();
     }
 
     public function test_waiter_opens_a_table_and_sees_its_code(): void

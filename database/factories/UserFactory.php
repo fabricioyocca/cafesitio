@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\StaffRole;
+use App\Models\Branch;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -49,8 +50,19 @@ class UserFactory extends Factory
         return $this->state(fn (): array => ['is_admin' => true]);
     }
 
-    public function withRole(StaffRole $role): static
+    /**
+     * Works every day in the branch, or in the shared one when it is not given.
+     */
+    public function withRole(StaffRole $role, ?Branch $branch = null): static
     {
-        return $this->state(fn (): array => ['role' => $role]);
+        return $this->afterCreating(fn (User $user) => $user->assignments()->create([
+            'branch_id' => $branch->id ?? BranchFactory::sharedId(),
+            'role' => $role,
+        ]));
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (): array => ['is_active' => false]);
     }
 }

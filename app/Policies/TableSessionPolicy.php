@@ -8,14 +8,6 @@ use App\Models\User;
 
 class TableSessionPolicy
 {
-    /**
-     * Administrators can do everything.
-     */
-    public function before(User $user): ?bool
-    {
-        return $user->is_admin ? true : null;
-    }
-
     public function viewAny(User $user): bool
     {
         return $user->servesTables();
@@ -28,12 +20,12 @@ class TableSessionPolicy
 
     public function renewCode(User $user, TableSession $session): bool
     {
-        return $user->servesTables();
+        return $user->servesTables($session->branch_id);
     }
 
     public function takeOrder(User $user, TableSession $session): bool
     {
-        return $user->servesTables();
+        return $user->servesTables($session->branch_id);
     }
 
     public function attendCalls(User $user): bool
@@ -46,7 +38,7 @@ class TableSessionPolicy
      */
     public function close(User $user, TableSession $session): bool
     {
-        return $user->role === StaffRole::Cashier
-            || ($user->role === StaffRole::Waiter && $session->unpaidOrders()->doesntExist());
+        return $user->worksAs($session->branch_id, StaffRole::Cashier)
+            || ($user->worksAs($session->branch_id, StaffRole::Waiter) && $session->unpaidOrders()->doesntExist());
     }
 }
