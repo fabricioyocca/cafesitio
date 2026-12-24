@@ -10,6 +10,7 @@ use App\Exceptions\OnlinePaymentException;
 use App\Models\OnlineCheckout;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\TableGuest;
 use App\Models\TableSession;
 use App\Models\Takeaway;
@@ -188,6 +189,15 @@ class OnlinePayments
     {
         if (! $this->isInTime($order)) {
             throw new OnlinePaymentException('Ya no llegamos a tener listo este pedido para esa hora. Armalo de nuevo y elegí otro horario.');
+        }
+
+        $isForToday = $order->pickup_at === null || $order->pickup_at->copy()->timezone(config('ordering.timezone'))->toDateString() === Product::today();
+        $soldOut = $isForToday
+            ? Product::query()->whereKey($order->items()->pluck('product_id'))->get()->first(fn (Product $product): bool => $product->isSoldOut())
+            : null;
+
+        if ($soldOut) {
+            throw new OnlinePaymentException("{$soldOut->name} se agotó por hoy. Armá el pedido de nuevo sin ese producto.");
         }
     }
 

@@ -65,6 +65,11 @@
 .ticket__contact a, .board__requests a { text-decoration: underline; text-underline-offset: .25em; }
 .board__requests { margin: 0 0 1rem; padding: .9rem 1.1rem; border-radius: .6rem; background: var(--op-note); font-size: 1.1rem; font-weight: 600; }
 
+.board__calls { display: grid; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.board__calls li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem 1.1rem; border-radius: .6rem; background: var(--op-note); font-size: 1.1rem; }
+.board__calls a { text-decoration: underline; text-underline-offset: .25em; }
+.availability { align-items: center; }
+
 .takeaways { display: grid; gap: 2rem; color: var(--op-ink); }
 .takeaways__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .takeaways__bar p { margin: 0; font-weight: 600; }

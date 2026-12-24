@@ -1,5 +1,7 @@
 @props(['product', 'reveal' => true, 'orderUrl' => null, 'isOnRequest' => false])
 
+@php($isSoldOut = ! $isOnRequest && ($product['sold_out_on'] ?? null) === App\Models\Product::today())
+
 <article class="product-card" @if ($orderUrl) id="producto-{{ $product['id'] }}" @endif data-category="{{ $product['category'] }}" @if ($reveal) data-reveal @endif>
     <div class="product-card__media">
         @if ($product['image'])
@@ -21,7 +23,9 @@
         @if ($isOnRequest)
             <p class="product-card__request">Por encargo</p>
         @endif
-        @if ($orderUrl)
+        @if ($isSoldOut)
+            <p class="product-card__request">Agotado por hoy</p>
+        @elseif ($orderUrl)
             <a class="product-card__order" href="{{ $orderUrl }}">Agregar<span class="sr-only"> {{ $product['name'] }}</span></a>
         @endif
     </div>

@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-#[Fillable(['table_guest_id', 'business_date', 'number', 'status', 'total', 'status_changed_at', 'status_changed_by', 'payment_id', 'takeaway_id', 'takeaway_mode', 'pickup_at', 'kitchen_at', 'cancel_reason'])]
+#[Fillable(['table_guest_id', 'business_date', 'number', 'status', 'total', 'status_changed_at', 'status_changed_by', 'payment_id', 'takeaway_id', 'takeaway_mode', 'pickup_at', 'kitchen_at', 'cancel_reason', 'taken_by'])]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -51,6 +51,16 @@ class Order extends Model
     public function guest(): BelongsTo
     {
         return $this->belongsTo(TableGuest::class, 'table_guest_id');
+    }
+
+    /**
+     * Member of the staff who entered it. Null when the customer ordered from their phone.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function takenBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'taken_by');
     }
 
     /**

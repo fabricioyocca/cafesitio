@@ -81,6 +81,7 @@ class SiteContent
                 'category' => $product->category?->name ?? 'Carta',
                 'is_featured' => $product->is_featured,
                 'takeaway_mode' => $product->takeaway_mode->value,
+                'sold_out_on' => $product->sold_out_on?->toDateString(),
                 ...$this->image($product->image, $product->image_alt),
             ])
             ->all();

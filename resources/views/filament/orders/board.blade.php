@@ -3,6 +3,7 @@
 <x-filament-panels::page>
     <div class="board" wire:poll.5s.keep-alive="checkForOrders">
         <x-orders.sound />
+        <x-orders.calls :calls="$calls" :url="$tablesUrl" />
 
         @if ($requestsCount > 0)
             <p class="board__requests" role="status">
@@ -28,6 +29,9 @@
                                 <div>
                                     <h3 class="ticket__table">{{ $table?->name() ?? 'Para llevar' }}</h3>
                                     <p class="ticket__meta">{{ $table ? "{$table->sector} · {$order->guest->name}" : $order->takeaway->name }}</p>
+                                    @if ($order->takenBy)
+                                        <p class="ticket__meta">Lo cargó {{ $order->takenBy->name }}</p>
+                                    @endif
                                     @if ($order->pickup_at)
                                         <p class="ticket__pickup">Retira: {{ $order->pickupLabel() }}</p>
                                     @endif

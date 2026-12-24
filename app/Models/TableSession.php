@@ -96,6 +96,16 @@ class TableSession extends Model implements PayableAccount
     }
 
     /**
+     * Calls nobody has attended yet.
+     *
+     * @return HasMany<TableCall, $this>
+     */
+    public function pendingCalls(): HasMany
+    {
+        return $this->hasMany(TableCall::class)->whereNull('attended_at')->orderBy('id');
+    }
+
+    /**
      * Orders the customers are still waiting for.
      *
      * @return HasManyThrough<Order, TableGuest, $this>

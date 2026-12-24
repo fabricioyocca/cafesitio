@@ -192,6 +192,8 @@ class TakeawaysBoard extends Page
                     return;
                 }
 
+                $this->warnAboutClosedRegister($payment);
+
                 Notification::make()
                     ->success()
                     ->title('Cobro registrado: '.Money::format($payment->totalCents()))

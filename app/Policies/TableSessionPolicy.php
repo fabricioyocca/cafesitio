@@ -31,6 +31,16 @@ class TableSessionPolicy
         return $user->servesTables();
     }
 
+    public function takeOrder(User $user, TableSession $session): bool
+    {
+        return $user->servesTables();
+    }
+
+    public function attendCalls(User $user): bool
+    {
+        return $user->servesTables();
+    }
+
     /**
      * A waiter can only close a table that owes nothing: it was paid, or nobody ordered.
      */

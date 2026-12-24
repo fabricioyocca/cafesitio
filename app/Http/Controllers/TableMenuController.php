@@ -23,6 +23,7 @@ class TableMenuController extends Controller
             ...SiteContent::get(),
             'table' => $table,
             'guest' => $guest,
+            'pendingCalls' => $guest?->session->pendingCalls()->get() ?? collect(),
             'cartLines' => $guest ? $cart->lines($guest) : collect(),
         ]);
     }

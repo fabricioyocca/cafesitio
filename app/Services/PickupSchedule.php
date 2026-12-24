@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\TakeawayMode;
+use App\Models\SiteSetting;
 use Illuminate\Support\Carbon;
 
 /**
@@ -11,6 +12,8 @@ use Illuminate\Support\Carbon;
 class PickupSchedule
 {
     private const DAYS = [1 => 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
+
+    private ?SiteSetting $settings = null;
 
     /**
      * Whether something can be prepared right now.
@@ -79,9 +82,14 @@ class PickupSchedule
      */
     public function times(): array
     {
-        $hours = array_filter($this->setting('hours'));
-        $time = $this->now()->setTimeFromTimeString(min(array_column($hours, 0)));
-        $last = $this->now()->setTimeFromTimeString(max(array_column($hours, 1)));
+        $openDays = array_filter($this->settings()->pickupHours(), fn (array $day): bool => $day['is_open']);
+
+        if ($openDays === []) {
+            return [];
+        }
+
+        $time = $this->now()->setTimeFromTimeString(min(array_column($openDays, 'from')));
+        $last = $this->now()->setTimeFromTimeString(max(array_column($openDays, 'until')));
         $times = [];
 
         while ($time->lte($last)) {
@@ -113,10 +121,19 @@ class PickupSchedule
      */
     private function hours(Carbon $day): ?array
     {
-        $isClosed = array_intersect([$day->format('m-d'), $day->toDateString()], $this->setting('closed_dates')) !== [];
-        $hours = $isClosed ? null : $this->setting('hours')[$day->dayOfWeekIso] ?? null;
+        $isClosed = collect($this->settings()->closedDates())->contains(fn (array $closed): bool => $closed['every_year']
+            ? substr($closed['date'], 5) === $day->format('m-d')
+            : $closed['date'] === $day->toDateString());
+        $hours = $this->settings()->pickupHours()[$day->dayOfWeekIso] ?? null;
 
-        return $hours ? [$day->copy()->setTimeFromTimeString($hours[0]), $day->copy()->setTimeFromTimeString($hours[1])] : null;
+        return ! $isClosed && ($hours['is_open'] ?? false)
+            ? [$day->copy()->setTimeFromTimeString($hours['from']), $day->copy()->setTimeFromTimeString($hours['until'])]
+            : null;
+    }
+
+    private function settings(): SiteSetting
+    {
+        return $this->settings ??= SiteSetting::query()->first() ?? new SiteSetting;
     }
 
     private function now(): Carbon

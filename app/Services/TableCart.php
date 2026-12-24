@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\TakeawayMode;
 use App\Models\Product;
 use App\Models\TableGuest;
 use App\Models\Takeaway;
@@ -27,7 +26,18 @@ class TableCart
      */
     public function lines(TableGuest|Takeaway $customer): Collection
     {
-        $entries = collect($customer->cart ?? []);
+        return $this->resolve($customer->cart ?? [], $customer instanceof Takeaway);
+    }
+
+    /**
+     * Load products and prices for what was chosen, leaving out what cannot be ordered.
+     *
+     * @param  array<int, array{key: string, product_id: int, quantity: int, option_ids: list<int>, note: ?string}>  $entries
+     * @return Collection<int, CartLine>
+     */
+    public function resolve(array $entries, bool $isTakeaway = false): Collection
+    {
+        $entries = collect($entries);
 
         $products = Product::query()
             ->active()
@@ -36,13 +46,11 @@ class TableCart
             ->keyBy('id');
 
         return $entries
-            ->map(function (array $entry) use ($products, $customer): ?CartLine {
+            ->map(function (array $entry) use ($products, $isTakeaway): ?CartLine {
                 $product = $products->get($entry['product_id']);
                 $options = $product?->options->whereIn('id', $entry['option_ids'])->values();
 
-                $isSold = $product && ! ($customer instanceof Takeaway && $product->takeaway_mode === TakeawayMode::Unavailable);
-
-                if (! $isSold || $options->count() !== count($entry['option_ids'])) {
+                if (! $product?->canBeOrdered($isTakeaway) || $options->count() !== count($entry['option_ids'])) {
                     return null;
                 }
 
@@ -75,6 +83,10 @@ class TableCart
      */
     public function add(TableGuest|Takeaway $customer, Product $product, int $quantity, array $optionIds, ?string $note): void
     {
+        if (! $product->canBeOrdered($customer instanceof Takeaway)) {
+            throw ValidationException::withMessages(['quantity' => "{$product->name} se agotó por hoy."]);
+        }
+
         $this->change($customer, function (Collection $entries) use ($product, $quantity, $optionIds, $note): Collection {
             if ($entries->count() >= config('ordering.max_cart_lines')) {
                 throw ValidationException::withMessages([

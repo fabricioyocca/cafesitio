@@ -58,7 +58,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Horario de retiro por día (1 es lunes y 7 es domingo; null si está cerrado).
-    | Es independiente del texto de horarios que se muestra en el sitio.
+    | 'hours' y 'closed_dates' son solo los valores iniciales: una vez guardados en
+    | Ajustes generales del panel, valen los del panel.
     |
     */
 

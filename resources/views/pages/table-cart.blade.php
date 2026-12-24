@@ -61,6 +61,8 @@
                 </section>
             @endif
 
+            <x-table-calls :table="$table" :pending-calls="$pendingCalls" />
+
             <div id="pagar">
                 @if (session('payment_notice'))
                     <p class="notice notice--success" role="status">{{ session('payment_notice') }}</p>

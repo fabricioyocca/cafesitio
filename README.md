@@ -5,7 +5,7 @@ y un panel de administración en español en `/admin`, hecho con Filament 5. El 
 
 ## Requisitos
 
-- PHP 8.3 o superior, con las extensiones `gd` (con soporte WebP), `pdo_sqlite`, `mbstring` y `intl`
+- PHP 8.3 o superior, con las extensiones `gd` (con soporte WebP), `pdo_sqlite`, `zip`, `mbstring` y `intl`
 - Composer 2
 - Node.js 20 o superior, y npm
 
@@ -45,7 +45,8 @@ Solo los usuarios con `is_admin` pueden entrar a `/admin`; el resto recibe un er
 | **Restaurante › Mesas y QR** | Mesas con número y sector. Cada una tiene su propio QR para ver, imprimir o regenerar. También se imprime el QR general de la carta. |
 | **Restaurante › Personal** | Usuarios del panel de pedidos y su rol. Los administradores no aparecen: se crean solo con el comando. |
 | **Comunidad › Newsletter** | Lista de suscriptores y botón **Exportar CSV**. |
-| **Configuración › Ajustes generales** | Logo, teléfono, WhatsApp (activa el botón «Reservar»), email, dirección, mapa, horarios y redes sociales. |
+| **Configuración › Ajustes generales** | Logo, teléfono, WhatsApp (activa el botón «Reservar»), email, dirección, mapa, horarios y redes sociales. También los horarios de retiro para llevar y los feriados. |
+| **Configuración › Copias de seguridad** | Hacer una copia en el momento y descargar las guardadas. |
 
 Imágenes:
 - Se aceptan JPG, PNG o WebP de hasta 5 MB.
@@ -94,6 +95,21 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 - Cada cobro tiene su **ticket** con el logo, el detalle y el total, pensado para papel de 80 mm. Es un comprobante interno, no una factura.
 - Un cobro no se borra, se anula con un motivo, y solo mientras la mesa sigue abierta. Un pedido pagado no se puede cancelar sin anular antes su cobro.
 
+### Agotados, llamados y pedidos del mozo
+
+- **Agotados** (cocina, mozo y caja): marca lo que se terminó. Deja de poder pedirse ese día y vuelve solo al siguiente. Los encargos no se ven afectados, porque son para otro día.
+- El cliente puede **llamar al mozo** o **pedir la cuenta** desde su mesa. El aviso suena y se ve en **Mesas** y en **Pedidos** para mozo y caja, hasta que alguien toca *Atendido*. La cocina no lo recibe.
+- En **Mesas**, *Cargar pedido* sirve para quien no usa el celular. Va a una cuenta nueva o a la de alguien que ya está en la mesa, y queda registrado quién lo cargó.
+
+### Caja
+
+Solo para caja y administradores. Se abre con el efectivo inicial, se anotan los retiros y agregados, y al cerrar se escribe lo contado. El sistema muestra cuánto sobra o falta.
+
+- Efectivo esperado = inicial + cobros en efectivo (con propinas) + agregados − retiros. Si el personal se lleva sus propinas, hay que anotarlo como retiro.
+- Tarjeta y transferencia se muestran aparte y no cuentan como efectivo.
+- Si se cobra en efectivo con la caja cerrada, el cobro se registra igual y aparece un aviso, pero ese dinero no se suma a ninguna caja.
+- Anular un cobro en efectivo de una caja ya cerrada descuenta ese dinero de la que está abierta.
+
 ### Pedidos para llevar (`/para-llevar`)
 
 El cliente arma el pedido desde la web, sin código ni registro, y deja su nombre y teléfono. En **Productos**, el campo *Para llevar* define cómo se vende cada uno:
@@ -109,7 +125,7 @@ El cliente arma el pedido desde la web, sin código ni registro, y deja su nombr
 - Un pedido para llevar no se puede marcar como entregado sin estar pagado.
 - La cocina ve los pedidos programados 30 minutos antes del retiro, y los encargos 24 horas antes.
 - *Pausar pedidos* deja de tomar pedidos nuevos hasta volver a activarlos.
-- Horarios de retiro, días cerrados, anticipación y límites se cambian en `config/ordering.php`, clave `takeaway`. No dependen del texto de horarios del sitio. El 25/12 y el 1/1 vienen cerrados.
+- Los horarios de retiro y los días cerrados se cambian en **Ajustes generales**. No dependen del texto de horarios del sitio. El 25/12 y el 1/1 vienen cerrados. La anticipación y los límites están en `config/ordering.php`, clave `takeaway`.
 - Cada compra tiene una página propia con un enlace secreto, fuera de los buscadores. Los carritos abandonados se borran a los 2 días (necesita el scheduler).
 - Para cancelar algo ya pagado se devuelve el dinero desde Mercado Pago y se toca *Comprobar devolución* en **Cobros**: el cobro se anula y el pedido sale de la cocina.
 
@@ -154,6 +170,7 @@ Sin clave de API, el botón queda desactivado con un aviso y el comando termina 
 | `ORDERING_TIMEZONE` | `America/Argentina/Buenos_Aires` | Zona horaria del local. Define cuándo vuelve a empezar la numeración de los pedidos. |
 | `MP_ACCESS_TOKEN` | vacío | Access Token de Mercado Pago. Vacío oculta el pago desde el celular. |
 | `MP_WEBHOOK_SECRET` | vacío | Clave secreta de los Webhooks. Vacía, se rechazan todos los avisos. |
+| `BACKUP_COPY_PATH` | vacío | Segunda carpeta para las copias de seguridad: un disco externo o una carpeta sincronizada con la nube. |
 | `IMAGE_AI_DRIVER` | vacío | `openai` para usar la API de imágenes de OpenAI; `fake` dibuja degradados sin conexión, para pruebas. Vacío desactiva la función. |
 | `IMAGE_AI_API_KEY` | vacío | Clave del servicio. Va solo en `.env`, nunca en el repositorio. |
 | `IMAGE_AI_MODEL` | `gpt-image-2.6-flare` | Modelo de imágenes. |
@@ -180,10 +197,34 @@ Los tests cubren:
 - El panel de pedidos: permisos por rol, tablero de cocina, mesas, cobros y personal.
 - Los pedidos para llevar: horarios, pago previo, encargos y privacidad.
 - El pago con Mercado Pago: importes, firma de los avisos, pagos repetidos y devoluciones. No usan la red.
+- Los agotados, los llamados desde la mesa, los pedidos del mozo, la caja y las copias de seguridad.
 - El SEO (sitemap y robots).
 - La generación con IA, simulada sin red.
 
+## Copias de seguridad
+
+```bash
+php artisan copias:crear                                   # hace una copia ahora
+php artisan copias:restaurar manina-2026-12-24-030000.zip  # vuelve a esa copia, después de guardar lo que hay
+```
+
+- Cada copia es un `.zip` con la base y las imágenes, en `storage/app/private/copias`. Con el scheduler en marcha se hace una por día. Se guardan 30 días.
+- **Una copia en la misma computadora no protege si se rompe el disco.** Configurá `BACKUP_COPY_PATH`, o descargalas desde el panel.
+- Tienen datos de clientes y no incluyen el archivo `.env`: guardá las claves por separado.
+- Antes de restaurar, detené el sitio para que nadie esté escribiendo.
+
 ## Producción
+
+`php artisan sitio:revisar` muestra qué falta para abrir al público. Los pasos:
+
+1. Un servidor con PHP 8.4 y un dominio con `https`. El disco tiene que ser permanente: la base SQLite y las imágenes viven ahí.
+2. En `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` con `https`, `SESSION_SECURE_COOKIE=true` y las credenciales reales de Mercado Pago.
+3. En Mercado Pago, registrar el webhook de *Pagos* apuntando a `https://TU-DOMINIO/mercadopago/avisos` y copiar su clave en `MP_WEBHOOK_SECRET`.
+4. Programar las tareas (pagos, copias diarias, limpieza de carritos) con `crontab -e`:
+   `* * * * * cd /ruta/del/sitio && php artisan schedule:run >> /dev/null 2>&1`
+5. Imprimir los QR definitivos entrando al panel desde el dominio final.
+6. Hacer una compra real de poco monto, y devolverla.
+
 
 - Configurá `APP_ENV=production` y `APP_URL` con el dominio real. `robots.txt` y `sitemap.xml` usan ese valor, y fuera de producción `robots.txt` bloquea a los buscadores.
 - Corré `php artisan optimize` y `php artisan filament:optimize` después de cada deploy.

@@ -7,9 +7,12 @@ use App\Exceptions\PaymentCannotBeRecordedException;
 use App\Exceptions\TableHasDebtException;
 use App\Filament\Orders\Concerns\ChargesAccounts;
 use App\Filament\Orders\Concerns\NoticesOnlinePayments;
+use App\Filament\Orders\Concerns\NoticesTableCalls;
+use App\Filament\Orders\Concerns\TakesOrders;
 use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\TableCall;
 use App\Models\TableSession;
 use App\Services\OnlinePayments;
 use App\Services\PaymentRecorder;
@@ -41,7 +44,7 @@ use Livewire\Attributes\Locked;
  */
 class TablesBoard extends Page
 {
-    use ChargesAccounts, NoticesOnlinePayments;
+    use ChargesAccounts, NoticesOnlinePayments, NoticesTableCalls, TakesOrders;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
@@ -67,6 +70,22 @@ class TablesBoard extends Page
     public static function canAccess(): bool
     {
         return Gate::allows('viewAny', TableSession::class);
+    }
+
+    /**
+     * Called every few seconds by the page.
+     */
+    public function refreshBoard(): void
+    {
+        $this->checkForPayments();
+        $this->noticeTableCalls();
+    }
+
+    public function attendCall(int $callId): void
+    {
+        Gate::authorize('attendCalls', TableSession::class);
+
+        TableCall::query()->whereKey($callId)->whereNull('attended_at')->update(['attended_at' => now(), 'attended_by' => auth()->id()]);
     }
 
     public function openTableAction(): Action
@@ -174,6 +193,7 @@ class TablesBoard extends Page
                     return;
                 }
 
+                $this->warnAboutClosedRegister($payment);
                 app(OnlinePayments::class)->expireObsolete($session);
                 $isSettled = $session->unpaidOrders()->doesntExist();
 
@@ -233,6 +253,7 @@ class TablesBoard extends Page
 
         return [
             'sectors' => $this->tables()->groupBy('sector'),
+            'calls' => $this->pendingCalls(),
             'isBlocked' => fn (DiningTable $table): bool => $access->isBlocked($table),
         ];
     }

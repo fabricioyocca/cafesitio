@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Controllers\BackupDownloadController;
 use App\Http\Controllers\QrPrintController;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -79,6 +80,7 @@ class AdminPanelProvider extends PanelProvider
             ->authenticatedRoutes(function (): void {
                 Route::get('/qr/mesas', [QrPrintController::class, 'tables'])->name('qr.tables');
                 Route::get('/qr/mesas/{table}', [QrPrintController::class, 'table'])->name('qr.table');
+                Route::get('/copias/{name}', BackupDownloadController::class)->name('backups.download');
                 Route::get('/qr/carta', [QrPrintController::class, 'menu'])->name('qr.menu');
             });
     }

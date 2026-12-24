@@ -33,6 +33,7 @@ class TableCartController extends Controller
             'settings' => SiteContent::get()['settings'],
             'table' => $table,
             'guest' => $guest,
+            'pendingCalls' => $guest->session->pendingCalls()->get(),
             'hasUnavailableLines' => $this->cart->prune($guest),
             'lines' => $this->cart->lines($guest),
             'orders' => $guest->billableOrders()->with('items')->orderBy('id')->get(),

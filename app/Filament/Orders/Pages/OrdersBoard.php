@@ -3,6 +3,7 @@
 namespace App\Filament\Orders\Pages;
 
 use App\Enums\OrderStatus;
+use App\Filament\Orders\Concerns\NoticesTableCalls;
 use App\Models\Order;
 use App\Services\OnlinePayments;
 use App\Services\OrderWorkflow;
@@ -20,6 +21,8 @@ use Livewire\Attributes\Locked;
  */
 class OrdersBoard extends Page
 {
+    use NoticesTableCalls;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFire;
 
     protected static ?string $navigationLabel = 'Pedidos';
@@ -51,6 +54,7 @@ class OrdersBoard extends Page
     {
         // What is paid beforehand reaches the kitchen when its payment is confirmed.
         app(OnlinePayments::class)->checkRecent();
+        $this->noticeTableCalls();
 
         $orderIds = $this->orderIdsToNotice();
 
@@ -91,6 +95,8 @@ class OrdersBoard extends Page
         return [
             'user' => $user,
             'requestsCount' => $user->servesTables() ? Order::query()->where('status', OrderStatus::Requested)->count() : 0,
+            'calls' => $this->pendingCalls(),
+            'tablesUrl' => TablesBoard::getUrl(),
             'takeawaysUrl' => TakeawaysBoard::getUrl(),
             'columns' => collect(OrderStatus::active())->map(fn (OrderStatus $status): array => [
                 'status' => $status,
@@ -123,7 +129,7 @@ class OrdersBoard extends Page
     {
         return Order::query()
             ->onBoard()
-            ->with(['items', 'guest.session.table', 'takeaway'])
+            ->with(['items', 'guest.session.table', 'takeaway', 'takenBy'])
             ->orderBy('id')
             ->get()
             ->sortBy(fn (Order $order): int => $order->dueAt()->getTimestamp());

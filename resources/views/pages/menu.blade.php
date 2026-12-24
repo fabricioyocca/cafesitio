@@ -45,6 +45,10 @@
                 </form>
             @endif
 
+            @if ($guest)
+                <x-table-calls :table="$table" :pending-calls="$pendingCalls" />
+            @endif
+
             <x-menu-filters :categories="$categories" class="menu-page__filters" />
             <x-menu-grid :products="$products" :reveal="false" :order-url="$guest ? fn (array $product): string => route('table.product', ['table' => $table->token, 'product' => $product['id']]) : null" />
         </div>

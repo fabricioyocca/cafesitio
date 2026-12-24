@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\PaymentMethod;
 use App\Exceptions\PaymentCannotBeRecordedException;
+use App\Models\CashRegister;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class PaymentRecorder
 {
+    public function __construct(private CashDesk $cashDesk) {}
+
     /**
      * Pay exactly the given orders. If any of them was paid or cancelled in the
      * meantime nothing is recorded, because the amount charged would be wrong.
@@ -55,6 +58,7 @@ class PaymentRecorder
                 'amount' => Money::fromCents($orders->sum(fn (Order $order): int => Money::toCents($order->total))),
                 'tip' => Money::fromCents($tipCents),
                 'received_by' => $receivedBy->id,
+                'cash_register_id' => CashRegister::query()->open()->lockForUpdate()->value('id'),
             ]);
 
             Order::query()->whereKey($orders->modelKeys())->update(['payment_id' => $payment->id]);
@@ -84,6 +88,7 @@ class PaymentRecorder
 
             $payment->orders()->update(['payment_id' => null]);
             $payment->update(['voided_at' => now(), 'voided_by' => $voidedBy->id, 'void_reason' => $reason]);
+            $this->cashDesk->returnVoided($payment, $voidedBy);
 
             return true;
         });

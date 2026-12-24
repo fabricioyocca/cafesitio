@@ -2,7 +2,11 @@
 @use('App\Support\Money')
 
 <x-filament-panels::page>
-    <div class="tables" wire:poll.5s.keep-alive="checkForPayments">
+    <div class="tables" wire:poll.5s.keep-alive="refreshBoard">
+        <div>
+            <x-orders.sound />
+            <x-orders.calls :calls="$calls" />
+        </div>
         @forelse ($sectors as $sector => $tables)
             <section aria-labelledby="sector-{{ $loop->index }}">
                 <h2 class="board__title" id="sector-{{ $loop->index }}">{{ $sector }}</h2>
@@ -25,6 +29,9 @@
                                 @if ($isBlocked($table))
                                     <p class="table-card__warning" role="alert">Bloqueada por muchos códigos fallidos. Generá uno nuevo.</p>
                                 @endif
+                                @foreach ($calls->where('table_session_id', $session->id) as $call)
+                                    <p class="table-card__paying">{{ ucfirst($call->type->label()) }} ({{ $call->guest->name }})</p>
+                                @endforeach
                                 @if ($session->active_checkouts_count > 0)
                                     <p class="table-card__paying">Pagando con Mercado Pago…</p>
                                 @endif
@@ -39,6 +46,7 @@
                                     @if ($debt > 0 && auth()->user()->can('create', Payment::class))
                                         {{ ($this->chargeTableAction)(['table' => $table->id]) }}
                                     @endif
+                                    {{ ($this->takeOrderAction)(['table' => $table->id]) }}
                                     {{ ($this->viewAccountsAction)(['table' => $table->id]) }}
                                     {{ ($this->renewCodeAction)(['table' => $table->id]) }}
                                     @can('close', $session)
