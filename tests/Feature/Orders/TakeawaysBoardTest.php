@@ -9,6 +9,7 @@ use App\Enums\TakeawayMode;
 use App\Filament\Orders\Pages\OrdersBoard;
 use App\Filament\Orders\Pages\PaymentsBoard;
 use App\Filament\Orders\Pages\TakeawaysBoard;
+use App\Models\CashRegister;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
@@ -115,6 +116,7 @@ class TakeawaysBoardTest extends TestCase
 
     public function test_request_is_charged_before_it_is_handed_over(): void
     {
+        CashRegister::factory()->create();
         $cashier = $this->actingAsStaff(StaffRole::Cashier);
         $order = $this->takeawayOrder(TakeawayMode::OnRequest, OrderStatus::Ready);
 
@@ -132,6 +134,7 @@ class TakeawaysBoardTest extends TestCase
 
     public function test_unanswered_request_cannot_be_charged(): void
     {
+        CashRegister::factory()->create();
         $this->actingAsStaff(StaffRole::Cashier);
         $order = $this->takeawayOrder(TakeawayMode::OnRequest, OrderStatus::Requested);
 
@@ -152,6 +155,7 @@ class TakeawaysBoardTest extends TestCase
 
     public function test_payment_and_ticket_name_the_customer(): void
     {
+        CashRegister::factory()->create();
         $cashier = $this->actingAsStaff(StaffRole::Cashier);
         $order = $this->takeawayOrder(TakeawayMode::OnRequest, OrderStatus::Ready);
         $payment = app(PaymentRecorder::class)->record($order->takeaway, [$order->id], PaymentMethod::Cash, 0, $cashier);

@@ -90,6 +90,9 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 **Cobros en caja**
 
 - En **Mesas**, *Cobrar* permite elegir qué cuentas se pagan, el medio de pago y la propina. Se cobran solo los pedidos que se ven en ese momento: si entra otro, queda como deuda.
+- Una misma cuenta se puede pagar con **varios medios**: se reparte el total y queda un registro por cada uno. Anular uno anula todo el pago.
+- En efectivo se puede escribir con cuánto paga el cliente para ver el **vuelto**. A la caja se suma lo cobrado, no lo entregado.
+- **Liberar mesa** (mozo y caja) aparece cuando no se debe nada. Nunca se libera sola, porque la gente puede quedarse después de pagar. **Cerrar sin cobrar** es solo para caja y pide el motivo.
 - Una mesa sin deuda aparece como *Pagada*. Para cerrar una con deuda hay que escribir el motivo.
 - **Cobros** muestra lo cobrado en el día por medio de pago, las propinas y las mesas cerradas sin cobrar.
 - Cada cobro tiene su **ticket** con el logo, el detalle y el total, pensado para papel de 80 mm. Es un comprobante interno, no una factura.
@@ -98,7 +101,7 @@ Cada vez que se guarda algo en el panel se limpia la caché del sitio público, 
 ### Agotados, llamados y pedidos del mozo
 
 - **Agotados** (cocina, mozo y caja): marca lo que se terminó. Deja de poder pedirse ese día y vuelve solo al siguiente. Los encargos no se ven afectados, porque son para otro día.
-- El cliente puede **llamar al mozo** o **pedir la cuenta** desde su mesa. El aviso suena y se ve en **Mesas** y en **Pedidos** para mozo y caja, hasta que alguien toca *Atendido*. La cocina no lo recibe.
+- El cliente puede **llamar al mozo** o **pedir la cuenta** desde su mesa. El aviso suena y se ve en **Mesas** y en **Pedidos** para mozo y caja, hasta que alguien toca *Atendido*. La cocina no lo recibe. Al pedir la cuenta puede indicar cómo va a pagar y con cuánto, para llevarle el vuelto.
 - En **Mesas**, *Cargar pedido* sirve para quien no usa el celular. Va a una cuenta nueva o a la de alguien que ya está en la mesa, y queda registrado quién lo cargó.
 
 ### Caja
@@ -107,8 +110,8 @@ Solo para caja y administradores. Se abre con el efectivo inicial, se anotan los
 
 - Efectivo esperado = inicial + cobros en efectivo (con propinas) + agregados − retiros. Si el personal se lleva sus propinas, hay que anotarlo como retiro.
 - Tarjeta y transferencia se muestran aparte y no cuentan como efectivo.
-- Si se cobra en efectivo con la caja cerrada, el cobro se registra igual y aparece un aviso, pero ese dinero no se suma a ninguna caja.
-- Anular un cobro en efectivo de una caja ya cerrada descuenta ese dinero de la que está abierta.
+- Con la caja cerrada no se puede cobrar en efectivo. Los demás medios sí.
+- Anular un cobro en efectivo de una caja ya cerrada descuenta ese dinero de la que está abierta. Si no hay ninguna abierta, hay que abrirla primero.
 
 ### Pedidos para llevar (`/para-llevar`)
 

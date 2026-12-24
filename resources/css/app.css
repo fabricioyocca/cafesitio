@@ -766,6 +766,14 @@ button { font: inherit; color: inherit; }
 .table-calls { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; scroll-margin-top: 6rem; }
 .table-calls .notice { flex: 1 1 100%; margin: 0; }
 .table-calls__button { min-height: 2.75rem; padding: 0 1.25rem; border: 1px solid var(--ink); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.table-calls__bill { flex: 0 1 auto; }
+.table-calls__bill[open] { flex: 1 1 100%; }
+.table-calls__bill summary { display: inline-flex; align-items: center; list-style: none; }
+.table-calls__bill summary::-webkit-details-marker { display: none; }
+.table-calls__bill form { max-width: 32rem; }
+.table-calls__cash { margin-top: 1rem; }
+.table-calls__bill form:not(:has([value='cash']:checked)) .table-calls__cash { display: none; }
+.table-calls__bill .button { margin-top: 1.25rem; }
 .menu-page__takeaway { margin: 1.25rem 0 0; }
 .pickup { margin: 1.75rem 0 0; padding: 0; border: 0; }
 .pickup legend { margin-bottom: .25rem; padding: 0; font-family: var(--serif); font-weight: 500; font-size: 1.4rem; }

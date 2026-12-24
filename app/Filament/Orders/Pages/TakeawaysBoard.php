@@ -3,7 +3,6 @@
 namespace App\Filament\Orders\Pages;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Exceptions\PaymentCannotBeRecordedException;
 use App\Filament\Orders\Concerns\ChargesAccounts;
 use App\Filament\Orders\Concerns\NoticesOnlinePayments;
@@ -21,10 +20,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Text;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Support\Enums\FontWeight;
-use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
@@ -168,37 +163,29 @@ class TakeawaysBoard extends Page
             ->modalHeading(fn (array $arguments): string => "Cobrar {$this->order($arguments)->displayNumber()} a {$this->order($arguments)->takeaway->name}")
             ->modalWidth(Width::Large)
             ->schema(fn (array $arguments): array => [
-                ...$this->paymentFields(),
-                Text::make(fn (Get $get): string => 'Total a cobrar: '.Money::format(
-                    Money::toCents($this->order($arguments)->total) + $this->tipCents($get('tip'))
-                ))->size(TextSize::Large)->weight(FontWeight::Bold)->color('primary'),
+                ...$this->paymentFields(fn (): int => Money::toCents($this->order($arguments)->total)),
             ])
             ->modalSubmitActionLabel('Registrar cobro')
             ->modalCancelActionLabel('Volver')
-            ->action(function (array $arguments, array $data, PaymentRecorder $payments): void {
+            ->action(function (array $arguments, array $data, PaymentRecorder $payments, Action $action): void {
                 $order = $this->order($arguments);
+                $tipCents = $this->pesosToCents($data['tip'] ?? null);
 
                 try {
                     $payment = $payments->record(
                         $order->takeaway,
                         $order->takeaway->ordersToCharge()->whereKey($order->id)->pluck('id')->all(),
-                        PaymentMethod::from($data['method']),
-                        $this->tipCents($data['tip']),
+                        $this->payWith($data, Money::toCents($order->total) + $tipCents),
+                        $tipCents,
                         auth()->user(),
+                        $this->cashReceivedCents($data),
                     );
                 } catch (PaymentCannotBeRecordedException $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
-
-                    return;
+                    $action->halt();
                 }
 
-                $this->warnAboutClosedRegister($payment);
-
-                Notification::make()
-                    ->success()
-                    ->title('Cobro registrado: '.Money::format($payment->totalCents()))
-                    ->actions([$this->ticketAction($payment)])
-                    ->send();
+                $this->announceCharge($payment);
             });
     }
 

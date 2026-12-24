@@ -2,7 +2,7 @@
 
 namespace App\Filament\Orders\Pages;
 
-use App\Enums\PaymentMethod;
+use App\Enums\TableCallType;
 use App\Exceptions\PaymentCannotBeRecordedException;
 use App\Exceptions\TableHasDebtException;
 use App\Filament\Orders\Concerns\ChargesAccounts;
@@ -28,8 +28,6 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\FontWeight;
-use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -165,83 +163,105 @@ class TablesBoard extends Page
                         ->all())
                     ->required()
                     ->live(),
-                ...$this->paymentFields(),
-                Text::make(fn (Get $get): string => 'Total a cobrar: '.Money::format(
-                    $this->totalCents($this->ordersToCharge($get('guests') ?? [])) + $this->tipCents($get('tip'))
-                ))->size(TextSize::Large)->weight(FontWeight::Bold)->color('primary'),
+                ...$this->paymentFields(fn (Get $get): int => $this->totalCents($this->ordersToCharge($get('guests') ?? []))),
             ])
             ->modalSubmitActionLabel('Registrar cobro')
             ->modalCancelActionLabel('Volver')
-            ->action(function (array $arguments, array $data, PaymentRecorder $payments): void {
+            ->action(function (array $arguments, array $data, PaymentRecorder $payments, Action $action): void {
                 $session = $this->openSession($arguments);
 
                 if (! $session) {
                     return;
                 }
 
+                $orders = $this->ordersToCharge($data['guests']);
+                $tipCents = $this->pesosToCents($data['tip'] ?? null);
+
                 try {
                     $payment = $payments->record(
                         $session,
-                        $this->ordersToCharge($data['guests'])->modelKeys(),
-                        PaymentMethod::from($data['method']),
-                        $this->tipCents($data['tip']),
+                        $orders->modelKeys(),
+                        $this->payWith($data, $this->totalCents($orders) + $tipCents),
+                        $tipCents,
                         auth()->user(),
+                        $this->cashReceivedCents($data),
                     );
                 } catch (PaymentCannotBeRecordedException $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
-
-                    return;
+                    $action->halt();
                 }
 
-                $this->warnAboutClosedRegister($payment);
                 app(OnlinePayments::class)->expireObsolete($session);
                 $isSettled = $session->unpaidOrders()->doesntExist();
 
-                Notification::make()
-                    ->success()
-                    ->title('Cobro registrado: '.Money::format($payment->totalCents()))
-                    ->body($isSettled ? "La {$session->table->name()} no debe nada. Ya se puede cerrar." : 'Todavía queda consumo sin cobrar en la mesa.')
-                    ->actions([$this->ticketAction($payment)])
-                    ->send();
+                if ($isSettled) {
+                    $session->pendingCalls()->where('type', TableCallType::Bill)->update(['attended_at' => now(), 'attended_by' => auth()->id()]);
+                }
+
+                $this->announceCharge($payment, $isSettled
+                    ? "La {$session->table->name()} no debe nada. Cuando se vayan, tocá «Liberar mesa»."
+                    : 'Todavía queda consumo sin cobrar en la mesa.');
             });
     }
 
+    /**
+     * For a table that owes nothing. People may stay a while after paying, so it is never
+     * released by itself.
+     */
+    public function releaseTableAction(): Action
+    {
+        return Action::make('releaseTable')
+            ->label('Liberar mesa')
+            ->icon(Heroicon::OutlinedCheckCircle)
+            ->color(fn (array $arguments): string => ($arguments['paid'] ?? false) ? 'success' : 'gray')
+            ->requiresConfirmation()
+            ->modalHeading(fn (array $arguments): string => 'Liberar la '.DiningTable::query()->find($arguments['table'])?->name())
+            ->modalDescription(fn (array $arguments): string => $this->closingSummary($this->openSession($arguments)))
+            ->modalSubmitActionLabel('Sí, liberar mesa')
+            ->modalCancelActionLabel('Volver')
+            ->action(fn (array $arguments) => $this->close($this->openSession($arguments)));
+    }
+
+    /**
+     * For people who left without paying. Only the cashier can, and has to say why.
+     */
     public function closeTableAction(): Action
     {
         return Action::make('closeTable')
-            ->label('Cerrar mesa')
+            ->label('Cerrar sin cobrar')
             ->color('danger')
             ->link()
             ->requiresConfirmation()
-            ->modalHeading(fn (array $arguments): string => 'Cerrar la '.DiningTable::query()->find($arguments['table'])?->name())
+            ->modalHeading(fn (array $arguments): string => 'Cerrar sin cobrar la '.DiningTable::query()->find($arguments['table'])?->name())
             ->modalDescription(fn (array $arguments): string => $this->closingSummary($this->openSession($arguments)))
             ->schema(fn (array $arguments): array => $this->openSession($arguments)?->unpaidOrders()->exists() ? [
                 TextInput::make('unpaid_reason')->label('¿Por qué se cierra sin cobrar?')->required()->maxLength(200),
             ] : [])
             ->modalSubmitActionLabel('Sí, cerrar mesa')
             ->modalCancelActionLabel('Volver')
-            ->action(function (array $arguments, array $data, TableSessionManager $sessions): void {
-                $session = $this->openSession($arguments);
+            ->action(fn (array $arguments, array $data) => $this->close($this->openSession($arguments), $data['unpaid_reason'] ?? null));
+    }
 
-                if (! $session) {
-                    return;
-                }
+    private function close(?TableSession $session, ?string $unpaidReason = null): void
+    {
+        if (! $session) {
+            return;
+        }
 
-                try {
-                    $sessions->close($session, auth()->user(), $data['unpaid_reason'] ?? null);
-                } catch (AuthorizationException) {
-                    Notification::make()->danger()->title('La mesa tiene consumo sin cobrar. La tiene que cerrar caja.')->send();
+        try {
+            app(TableSessionManager::class)->close($session, auth()->user(), $unpaidReason);
+        } catch (AuthorizationException) {
+            Notification::make()->danger()->title('La mesa tiene consumo sin cobrar. La tiene que cerrar caja.')->send();
 
-                    return;
-                } catch (TableHasDebtException $exception) {
-                    Notification::make()->danger()->title($exception->getMessage())->body('Cobrala, o volvé a cerrar y explicá el motivo.')->send();
+            return;
+        } catch (TableHasDebtException $exception) {
+            Notification::make()->danger()->title($exception->getMessage())->body('Cobrala, o cerrala sin cobrar y explicá el motivo.')->send();
 
-                    return;
-                }
+            return;
+        }
 
-                app(OnlinePayments::class)->expireObsolete($session);
-                Notification::make()->success()->title("{$session->table->name()} cerrada.")->send();
-            });
+        app(OnlinePayments::class)->expireObsolete($session);
+        Notification::make()->success()->title("{$session->table->name()} libre.")->send();
     }
 
     /**

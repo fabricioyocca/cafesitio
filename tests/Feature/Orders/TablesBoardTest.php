@@ -127,24 +127,43 @@ class TablesBoardTest extends TestCase
         $this->assertTrue($session->refresh()->is_open);
     }
 
-    public function test_waiter_can_close_a_paid_table(): void
+    public function test_table_with_debt_is_not_released_even_by_the_cashier(): void
+    {
+        $this->actingAsStaff(StaffRole::Cashier);
+        $session = $this->sessionWithOrder(7000);
+
+        Livewire::test(TablesBoard::class)
+            ->assertSee('Cerrar sin cobrar')
+            ->assertDontSee('Liberar mesa')
+            ->callAction($this->action('releaseTable', $session->table));
+
+        $this->assertTrue($session->refresh()->is_open);
+    }
+
+    public function test_waiter_releases_a_paid_table(): void
     {
         $this->actingAsStaff(StaffRole::Waiter);
         $session = $this->sessionWithOrder(7000);
         Order::query()->update(['payment_id' => Payment::factory()->for($session, 'session')->create()->id]);
 
-        Livewire::test(TablesBoard::class)->callAction($this->action('closeTable', $session->table));
+        Livewire::test(TablesBoard::class)
+            ->assertSee('Liberar mesa')
+            ->assertDontSee('Cerrar sin cobrar')
+            ->callAction($this->action('releaseTable', $session->table));
 
         $this->assertNull($session->refresh()->is_open);
         $this->assertNull($session->unpaid_reason);
     }
 
-    public function test_waiter_can_close_a_table_that_ordered_nothing(): void
+    public function test_waiter_releases_a_table_that_ordered_nothing(): void
     {
         $this->actingAsStaff(StaffRole::Waiter);
         $session = TableSession::factory()->create();
 
-        Livewire::test(TablesBoard::class)->callAction($this->action('closeTable', $session->table));
+        Livewire::test(TablesBoard::class)
+            ->assertSee('Liberar mesa')
+            ->assertDontSee('Cerrar sin cobrar')
+            ->callAction($this->action('releaseTable', $session->table));
 
         $this->assertNull($session->refresh()->is_open);
     }

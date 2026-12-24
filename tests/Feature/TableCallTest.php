@@ -54,6 +54,27 @@ class TableCallTest extends TestCase
         $this->assertDatabaseEmpty('table_calls');
     }
 
+    public function test_customer_says_how_they_will_pay_when_asking_for_the_bill(): void
+    {
+        $guest = $this->actingAsNewGuest();
+
+        $this->post($this->tableRoute('call', $guest), ['type' => 'bill', 'payment_method' => 'cash', 'cash_amount' => 20000])->assertSessionHasNoErrors();
+
+        $this->actingAsStaff(StaffRole::Waiter);
+        Livewire::test(TablesBoard::class)->assertSee("pide la cuenta · Efectivo · paga con $\u{00A0}20.000");
+    }
+
+    public function test_cash_amount_is_ignored_for_other_methods_and_must_be_valid(): void
+    {
+        $guest = $this->actingAsNewGuest();
+
+        $this->post($this->tableRoute('call', $guest), ['type' => 'bill', 'payment_method' => 'cash', 'cash_amount' => '20.000,50'])->assertSessionHasErrors('cash_amount');
+        $this->post($this->tableRoute('call', $guest), ['type' => 'bill', 'payment_method' => 'mercado_pago'])->assertSessionHasErrors('payment_method');
+        $this->post($this->tableRoute('call', $guest), ['type' => 'bill', 'payment_method' => 'card', 'cash_amount' => 20000])->assertSessionHasNoErrors();
+
+        $this->assertNull(TableCall::query()->sole()->cash_amount);
+    }
+
     public function test_waiter_hears_the_call_and_attends_it(): void
     {
         $waiter = $this->actingAsStaff(StaffRole::Waiter);

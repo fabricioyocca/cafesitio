@@ -7,6 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\StaffRole;
 use App\Filament\Orders\Pages\PaymentsBoard;
 use App\Filament\Orders\Pages\TablesBoard;
+use App\Models\CashRegister;
 use App\Models\OnlineCheckout;
 use App\Models\Order;
 use App\Models\Payment;
@@ -246,6 +247,7 @@ class OnlinePaymentTest extends TestCase
 
     public function test_paying_something_already_charged_is_flagged_to_be_refunded(): void
     {
+        CashRegister::factory()->create();
         $checkout = $this->checkout();
         $order = Order::query()->sole();
         $cashPayment = app(PaymentRecorder::class)->record($checkout->session, [$order->id], PaymentMethod::Cash, 0, User::factory()->withRole(StaffRole::Cashier)->create());
@@ -353,6 +355,7 @@ class OnlinePaymentTest extends TestCase
 
     public function test_cashier_is_warned_and_charging_stops_the_attempt_in_progress(): void
     {
+        CashRegister::factory()->create();
         $checkout = $this->checkout();
         $this->actingAs(User::factory()->withRole(StaffRole::Cashier)->create());
         Filament::setCurrentPanel('pedidos');

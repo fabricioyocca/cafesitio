@@ -2,6 +2,7 @@
 
 namespace App\Filament\Orders\Pages;
 
+use App\Exceptions\CashRegisterException;
 use App\Exceptions\MercadoPagoException;
 use App\Filament\Orders\Concerns\NoticesOnlinePayments;
 use App\Models\Payment;
@@ -59,7 +60,7 @@ class PaymentsBoard extends Page
             ->link()
             ->requiresConfirmation()
             ->modalHeading('Anular el cobro')
-            ->modalDescription('Lo que se había pagado vuelve a quedar como deuda de la cuenta. El cobro anulado sigue en la lista, sin sumar.')
+            ->modalDescription('Lo que se había pagado vuelve a quedar como deuda de la cuenta. El cobro anulado sigue en la lista, sin sumar. Si se pagó con varios medios, se anulan todas las partes.')
             ->schema([
                 TextInput::make('reason')->label('Motivo')->required()->maxLength(200),
             ])
@@ -68,7 +69,15 @@ class PaymentsBoard extends Page
             ->action(function (array $arguments, array $data, PaymentRecorder $payments): void {
                 $payment = Payment::query()->findOrFail($arguments['payment']);
 
-                if ($payments->void($payment, $data['reason'], auth()->user())) {
+                try {
+                    $isVoided = $payments->void($payment, $data['reason'], auth()->user());
+                } catch (CashRegisterException $exception) {
+                    Notification::make()->danger()->title($exception->getMessage())->send();
+
+                    return;
+                }
+
+                if ($isVoided) {
                     Notification::make()->success()->title('Cobro anulado.')->send();
                 } else {
                     Notification::make()->warning()->title('No se puede anular: la cuenta ya se cerró, el cobro ya estaba anulado o fue por Mercado Pago.')->send();
@@ -130,7 +139,7 @@ class PaymentsBoard extends Page
     {
         return Payment::query()
             ->whereDate('business_date', $this->day()->toDateString())
-            ->with(['session.table', 'takeaway.orders', 'receivedBy', 'orders.guest'])
+            ->with(['session.table', 'takeaway.orders', 'receivedBy', 'orders.guest', 'splitOf.orders.guest', 'otherParts'])
             ->latest('id')
             ->get();
     }

@@ -88,13 +88,19 @@ class CashDesk
     /**
      * Voiding a cash payment of a shift that was already counted takes the money out of the
      * current drawer. When the shift is still open its sales go down by themselves.
+     *
+     * @throws CashRegisterException
      */
     public function returnVoided(Payment $payment, User $user): void
     {
-        $register = CashRegister::query()->open()->lockForUpdate()->first();
-        $wasCounted = $payment->cash_register_id !== null && $payment->cash_register_id !== $register?->id;
+        if ($payment->method !== PaymentMethod::Cash || $payment->cash_register_id === null) {
+            return;
+        }
 
-        if ($register && $wasCounted && $payment->method === PaymentMethod::Cash) {
+        $register = CashRegister::query()->open()->lockForUpdate()->first()
+            ?? throw new CashRegisterException('La caja está cerrada. Abrila para devolver el efectivo de este cobro.');
+
+        if ($payment->cash_register_id !== $register->id) {
             $register->movements()->create([
                 'amount' => Money::fromCents(-$payment->totalCents()),
                 'reason' => "Anulación del cobro {$payment->ticketNumber()}",

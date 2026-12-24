@@ -78,12 +78,22 @@
         @endif
 
         <dl class="ticket__section ticket__facts">
-            @if ($payment->tipCents() > 0)
-                <div class="ticket__row"><dt>Consumo</dt><dd>{{ Money::format($payment->totalCents() - $payment->tipCents()) }}</dd></div>
-                <div class="ticket__row"><dt>Propina</dt><dd>{{ Money::format($payment->tipCents()) }}</dd></div>
+            @if ($tipCents > 0)
+                <div class="ticket__row"><dt>Consumo</dt><dd>{{ Money::format($totalCents - $tipCents) }}</dd></div>
+                <div class="ticket__row"><dt>Propina</dt><dd>{{ Money::format($tipCents) }}</dd></div>
             @endif
-            <div class="ticket__row ticket__total"><dt>Total</dt><dd>{{ Money::format($payment->totalCents()) }}</dd></div>
-            <div class="ticket__row"><dt>Pagado con</dt><dd>{{ $payment->method->getLabel() }}</dd></div>
+            <div class="ticket__row ticket__total"><dt>Total</dt><dd>{{ Money::format($totalCents) }}</dd></div>
+            @if ($parts->count() === 1)
+                <div class="ticket__row"><dt>Pagado con</dt><dd>{{ $payment->method->getLabel() }}</dd></div>
+            @else
+                @foreach ($parts as $part)
+                    <div class="ticket__row"><dt>{{ $part->method->getLabel() }}</dt><dd>{{ Money::format($part->totalCents()) }}</dd></div>
+                @endforeach
+            @endif
+            @foreach ($parts->filter(fn ($part) => $part->changeCents() > 0) as $part)
+                <div class="ticket__row"><dt>Entregó en efectivo</dt><dd>{{ Money::format(Money::toCents($part->cash_received)) }}</dd></div>
+                <div class="ticket__row"><dt>Vuelto</dt><dd>{{ Money::format($part->changeCents()) }}</dd></div>
+            @endforeach
             @if ($payment->isOnline())
                 <div class="ticket__row"><dt>Operación</dt><dd>{{ $payment->external_id }}</dd></div>
             @endif

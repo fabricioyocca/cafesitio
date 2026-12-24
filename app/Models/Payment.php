@@ -11,12 +11,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
- * Money received for some orders of a table. It is never deleted: a mistake is
- * voided, which leaves its orders unpaid again.
+ * Money received for some orders of an account. It is never deleted: a mistake is
+ * voided, which leaves its orders unpaid again. When it is split between several methods
+ * there is one record for each, and the orders belong to the first one.
  */
-#[Fillable(['table_session_id', 'takeaway_id', 'business_date', 'method', 'amount', 'tip', 'received_by', 'voided_at', 'voided_by', 'void_reason', 'online_checkout_id', 'external_id', 'review_note', 'cash_register_id'])]
+#[Fillable(['table_session_id', 'takeaway_id', 'business_date', 'method', 'amount', 'tip', 'received_by', 'voided_at', 'voided_by', 'void_reason', 'online_checkout_id', 'external_id', 'review_note', 'cash_register_id', 'split_of', 'cash_received'])]
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
@@ -32,6 +34,7 @@ class Payment extends Model
             'method' => PaymentMethod::class,
             'amount' => 'decimal:2',
             'tip' => 'decimal:2',
+            'cash_received' => 'decimal:2',
             'voided_at' => 'datetime',
         ];
     }
@@ -63,6 +66,49 @@ class Payment extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /**
+     * First record of a payment split between several methods.
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function splitOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'split_of');
+    }
+
+    /**
+     * The other records of a split payment.
+     *
+     * @return HasMany<self, $this>
+     */
+    public function otherParts(): HasMany
+    {
+        return $this->hasMany(self::class, 'split_of')->orderBy('id');
+    }
+
+    public function main(): self
+    {
+        return $this->splitOf ?? $this;
+    }
+
+    /**
+     * Every record of the payment: only this one unless it was split.
+     *
+     * @return Collection<int, self>
+     */
+    public function parts(): Collection
+    {
+        return $this->main()->otherParts->toBase()->prepend($this->main());
+    }
+
+    /**
+     * What was given back when the customer paid in cash with more than the exact amount.
+     */
+    public function changeCents(): int
+    {
+        return $this->cash_received === null ? 0 : Money::toCents($this->cash_received) - $this->totalCents();
     }
 
     /**

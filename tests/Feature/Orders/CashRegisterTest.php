@@ -4,6 +4,7 @@ namespace Tests\Feature\Orders;
 
 use App\Enums\PaymentMethod;
 use App\Enums\StaffRole;
+use App\Exceptions\CashRegisterException;
 use App\Filament\Orders\Pages\CashRegisterBoard;
 use App\Models\CashRegister;
 use App\Models\Order;
@@ -93,9 +94,15 @@ class CashRegisterTest extends TestCase
         $this->assertSame('15000.00', $closed->refresh()->expected_amount);
     }
 
-    public function test_payment_without_an_open_register_is_still_recorded(): void
+    public function test_cash_payment_is_not_voided_while_the_register_is_closed(): void
     {
-        $this->assertNull($this->pay(PaymentMethod::Cash, 5000)->cash_register_id);
+        CashRegister::factory()->create(['opening_amount' => 0]);
+        $payment = $this->pay(PaymentMethod::Cash, 5000);
+        app(CashDesk::class)->close(500000, null, $this->cashier);
+
+        $this->assertThrows(fn () => app(PaymentRecorder::class)->void($payment, 'Error', $this->cashier), CashRegisterException::class);
+        $this->assertFalse($payment->refresh()->isVoided());
+        $this->assertSame($payment->id, $payment->orders()->sole()->payment_id);
     }
 
     #[TestWith([StaffRole::Waiter])]

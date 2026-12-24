@@ -30,7 +30,7 @@
                                     <p class="table-card__warning" role="alert">Bloqueada por muchos códigos fallidos. Generá uno nuevo.</p>
                                 @endif
                                 @foreach ($calls->where('table_session_id', $session->id) as $call)
-                                    <p class="table-card__paying">{{ ucfirst($call->type->label()) }} ({{ $call->guest->name }})</p>
+                                    <p class="table-card__paying">{{ ucfirst($call->description()) }} ({{ $call->guest->name }})</p>
                                 @endforeach
                                 @if ($session->active_checkouts_count > 0)
                                     <p class="table-card__paying">Pagando con Mercado Pago…</p>
@@ -43,15 +43,20 @@
                                     <div class="table-card__debt"><dt>Falta cobrar</dt><dd>{{ Money::format($debt) }}</dd></div>
                                 </dl>
                                 <footer class="table-card__actions">
+                                    @if ($debt === 0)
+                                        {{ ($this->releaseTableAction)(['table' => $table->id, 'paid' => $isPaid]) }}
+                                    @endif
                                     @if ($debt > 0 && auth()->user()->can('create', Payment::class))
                                         {{ ($this->chargeTableAction)(['table' => $table->id]) }}
                                     @endif
                                     {{ ($this->takeOrderAction)(['table' => $table->id]) }}
                                     {{ ($this->viewAccountsAction)(['table' => $table->id]) }}
                                     {{ ($this->renewCodeAction)(['table' => $table->id]) }}
-                                    @can('close', $session)
-                                        {{ ($this->closeTableAction)(['table' => $table->id]) }}
-                                    @endcan
+                                    @if ($debt > 0)
+                                        @can('close', $session)
+                                            {{ ($this->closeTableAction)(['table' => $table->id]) }}
+                                        @endcan
+                                    @endif
                                 </footer>
                             @else
                                 <footer class="table-card__actions">{{ ($this->openTableAction)(['table' => $table->id]) }}</footer>

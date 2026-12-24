@@ -16,12 +16,19 @@
             <h2 class="board__title" id="payments-title">Cobros del día</h2>
             <ul class="payments__list">
                 @forelse ($payments as $payment)
+                    @php($orders = $payment->main()->orders)
                     <li class="payment @if ($payment->isVoided()) payment--voided @endif" wire:key="payment-{{ $payment->id }}">
                         <div>
-                            <p class="payment__title">{{ $payment->account()->accountName() }}@if ($payment->orders->isNotEmpty()) · {{ $payment->takeaway ? $payment->orders->map->displayNumber()->join(', ') : $payment->orders->pluck('guest')->unique('id')->pluck('name')->join(', ') }}@endif</p>
+                            <p class="payment__title">{{ $payment->account()->accountName() }}@if ($orders->isNotEmpty()) · {{ $payment->takeaway ? $orders->map->displayNumber()->join(', ') : $orders->pluck('guest')->unique('id')->pluck('name')->join(', ') }}@endif</p>
                             <p class="payment__meta">
                                 {{ $payment->created_at->timezone($timezone)->format('H:i') }} · {{ $payment->method->getLabel() }}@if ($payment->isOnline()) · Desde el celular · Operación {{ $payment->external_id }}@elseif ($payment->receivedBy) · Cobró {{ $payment->receivedBy->name }}@endif
                             </p>
+                            @if ($payment->split_of || $payment->otherParts->isNotEmpty())
+                                <p class="payment__meta">Parte de un pago con varios medios</p>
+                            @endif
+                            @if ($payment->changeCents() > 0)
+                                <p class="payment__meta">Pagó con {{ Money::format(Money::toCents($payment->cash_received)) }} · Vuelto {{ Money::format($payment->changeCents()) }}</p>
+                            @endif
                             @if ($payment->review_note)
                                 <p class="payment__void"><strong>Revisar:</strong> {{ $payment->review_note }}</p>
                             @endif

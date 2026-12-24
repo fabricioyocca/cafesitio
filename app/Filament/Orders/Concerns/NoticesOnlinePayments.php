@@ -54,6 +54,24 @@ trait NoticesOnlinePayments
             ->url(route('filament.pedidos.payments.ticket', $payment), shouldOpenInNewTab: true);
     }
 
+    /**
+     * Confirm a payment at the counter, with the change to give back. In that case
+     * it stays on screen until it is closed.
+     */
+    protected function announceCharge(Payment $payment, string $message = ''): void
+    {
+        $parts = $payment->parts();
+        $changeCents = $parts->sum(fn (Payment $part): int => $part->changeCents());
+
+        Notification::make()
+            ->success()
+            ->title('Cobro registrado: '.Money::format($parts->sum(fn (Payment $part): int => $part->totalCents())))
+            ->body(trim(($changeCents > 0 ? 'Vuelto: '.Money::format($changeCents).'. ' : '').$message) ?: null)
+            ->actions([$this->ticketAction($payment)])
+            ->duration($changeCents > 0 ? 'persistent' : 6000)
+            ->send();
+    }
+
     private function announce(Payment $payment): void
     {
         Notification::make()

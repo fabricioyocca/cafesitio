@@ -9,6 +9,7 @@ use App\Exceptions\PaymentCannotBeRecordedException;
 use App\Filament\Orders\Pages\OrdersBoard;
 use App\Filament\Orders\Pages\PaymentsBoard;
 use App\Filament\Orders\Pages\TablesBoard;
+use App\Models\CashRegister;
 use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -35,6 +36,7 @@ class PaymentsTest extends TestCase
         parent::setUp();
 
         Filament::setCurrentPanel('pedidos');
+        CashRegister::factory()->create(['opening_amount' => 0]);
     }
 
     public function test_cashier_charges_the_whole_table_with_tip_and_it_shows_as_paid(): void
@@ -79,6 +81,100 @@ class PaymentsTest extends TestCase
         $this->assertSame('7000.00', Payment::query()->sole()->amount);
     }
 
+    public function test_cash_payment_shows_and_keeps_the_change(): void
+    {
+        $this->actingAsStaff(StaffRole::Cashier);
+        $session = TableSession::factory()->create();
+        $this->order($session, 12600);
+
+        Livewire::test(TablesBoard::class)
+            ->mountAction($this->action('chargeTable', $session->table))
+            ->setActionData(['method' => 'cash', 'cash_received' => 15000])
+            ->assertMountedActionModalSee("Vuelto: $\u{00A0}2.400")
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $payment = Payment::query()->sole();
+        $this->assertSame(['12600.00', 240000], [$payment->amount, $payment->changeCents()]);
+        $this->assertSame(1260000, CashRegister::query()->sole()->expectedCents());
+        $this->get(route('filament.pedidos.payments.ticket', $payment))->assertSeeInOrder(['Entregó en efectivo', "$\u{00A0}15.000", 'Vuelto', "$\u{00A0}2.400"]);
+    }
+
+    public function test_one_account_is_paid_with_several_methods_and_only_the_cash_goes_to_the_register(): void
+    {
+        $this->actingAsStaff(StaffRole::Cashier);
+        $session = TableSession::factory()->create();
+        $order = $this->order($session, 10000);
+
+        Livewire::test(TablesBoard::class)
+            ->mountAction($this->action('chargeTable', $session->table))
+            ->setActionData(['tip' => 1000, 'method' => 'split', 'split_cash' => 4000])
+            ->assertMountedActionModalSee("Falta repartir $\u{00A0}7.000")
+            ->setActionData(['split_transfer' => 7000, 'cash_received' => 5000])
+            ->assertMountedActionModalSee(['Está todo repartido.', "Vuelto: $\u{00A0}1.000"])
+            ->callMountedAction()
+            ->assertHasNoFormErrors()
+            ->assertNotified("Cobro registrado: $\u{00A0}11.000");
+
+        [$cash, $transfer] = Payment::query()->orderBy('id')->get()->all();
+        $this->assertSame(['4000.00', '0.00', '5000.00'], [$cash->amount, $cash->tip, $cash->cash_received]);
+        $this->assertSame(['6000.00', '1000.00', $cash->id], [$transfer->amount, $transfer->tip, $transfer->split_of]);
+        $this->assertSame($cash->id, $order->refresh()->payment_id);
+        $this->assertSame(400000, CashRegister::query()->sole()->expectedCents());
+        $this->get(route('filament.pedidos.payments.ticket', $transfer))
+            ->assertSeeInOrder(['Total', "$\u{00A0}11.000", 'Efectivo', "$\u{00A0}4.000", 'Transferencia', "$\u{00A0}7.000"]);
+    }
+
+    public function test_voiding_one_part_voids_the_whole_split_payment(): void
+    {
+        $cashier = $this->actingAsStaff(StaffRole::Cashier);
+        $order = $this->order(TableSession::factory()->create(), 7000);
+        $main = app(PaymentRecorder::class)->record($order->guest->session, [$order->id], ['cash' => 300000, 'card' => 400000], 0, $cashier);
+
+        $this->assertTrue(app(PaymentRecorder::class)->void($main->otherParts()->sole(), 'Error', $cashier));
+
+        $this->assertSame(0, Payment::query()->whereNull('voided_at')->count());
+        $this->assertFalse($order->refresh()->isPaid());
+        $this->assertSame(0, CashRegister::query()->sole()->expectedCents());
+    }
+
+    /**
+     * @param  array<string, int>  $payWith
+     */
+    #[TestWith([['cash' => 300000, 'card' => 300000]])]
+    #[TestWith([['cash' => 800000, 'card' => -100000]])]
+    #[TestWith([['cash' => 700000], 600000])]
+    public function test_amounts_that_do_not_match_the_total_are_not_recorded(array $payWith, ?int $cashReceivedCents = null): void
+    {
+        $cashier = $this->actingAsStaff(StaffRole::Cashier);
+        $order = $this->order(TableSession::factory()->create(), 7000);
+
+        $this->assertThrows(
+            fn () => app(PaymentRecorder::class)->record($order->guest->session, [$order->id], $payWith, 0, $cashier, $cashReceivedCents),
+            PaymentCannotBeRecordedException::class,
+        );
+        $this->assertDatabaseEmpty('payments');
+    }
+
+    public function test_cash_needs_an_open_register_but_other_methods_do_not(): void
+    {
+        $this->actingAsStaff(StaffRole::Cashier);
+        CashRegister::query()->update(['is_open' => null]);
+        $session = TableSession::factory()->create();
+        $this->order($session, 7000);
+
+        $board = Livewire::test(TablesBoard::class)
+            ->mountAction($this->action('chargeTable', $session->table))
+            ->setActionData(['method' => 'cash'])
+            ->assertMountedActionModalSee('La caja está cerrada.')
+            ->callMountedAction()
+            ->assertNotified('La caja está cerrada. Abrila en la sección Caja para cobrar en efectivo.');
+        $this->assertDatabaseEmpty('payments');
+
+        $board->setActionData(['method' => 'card'])->callMountedAction();
+        $this->assertSame(PaymentMethod::Card, Payment::query()->sole()->method);
+    }
+
     public function test_an_order_that_arrives_while_charging_is_not_included(): void
     {
         $this->actingAsStaff(StaffRole::Cashier);
@@ -115,6 +211,8 @@ class PaymentsTest extends TestCase
     #[TestWith([['method' => 'cash', 'tip' => -100], 'tip'])]
     #[TestWith([['method' => 'cash', 'tip' => '1.500'], 'tip'])]
     #[TestWith([['method' => 'cash', 'guests' => []], 'guests'])]
+    #[TestWith([['method' => 'cash', 'cash_received' => 6999], 'cash_received'])]
+    #[TestWith([['method' => 'split', 'split_cash' => 3000, 'split_card' => 3000], 'method'])]
     public function test_invalid_payment_is_rejected(array $data, string $field): void
     {
         $this->actingAsStaff(StaffRole::Cashier);
